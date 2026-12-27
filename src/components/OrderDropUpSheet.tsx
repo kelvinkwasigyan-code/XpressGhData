@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { CSSProperties } from 'react';
 import {
   X,
@@ -120,6 +120,44 @@ export function OrderDropUpSheet({
   const [verifying, setVerifying] = useState(false);
   const [verifyResult, setVerifyResult] = useState<VerifyResult | null>(null);
 
+  useEffect(() => {
+    if (!bundle) return;
+    const isData =
+      bundle.category === 'non_expiry_data' || bundle.category === '90_day_data';
+    if (!isData) return;
+
+    const normalized = normalizeGhanaPhone(phone);
+    if (!isValidGhanaPhone(normalized)) {
+      setVerifyResult(null);
+      return;
+    }
+
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      setVerifying(true);
+      try {
+        const res = await fetch('/api/verify-number', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ phone: normalized }),
+        });
+        const data = await res.json().catch(() => null);
+        if (!cancelled && res.ok && data) {
+          setVerifyResult(data as VerifyResult);
+        }
+      } catch {
+        // non-blocking auto-verify
+      } finally {
+        if (!cancelled) setVerifying(false);
+      }
+    }, 250);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [phone, bundle]);
+
   const unitPrice = useMemo(() => {
     if (!bundle) return 0;
     return tier === 'agent'
@@ -183,6 +221,30 @@ export function OrderDropUpSheet({
 
     setSubmitting(true);
     try {
+      const isData =
+        bundle.category === 'non_expiry_data' || bundle.category === '90_day_data';
+      if (isData) {
+        let check =
+          verifyResult && verifyResult.normalized === normalized ? verifyResult : null;
+        if (!check) {
+          const vRes = await fetch('/api/verify-number', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ phone: normalized }),
+          });
+          const vData = await vRes.json().catch(() => null);
+          if (vRes.ok && vData) {
+            check = vData as VerifyResult;
+            setVerifyResult(check);
+          }
+        }
+        if (check && check.eligible === false) {
+          setError(check.message || 'This number is not eligible for data bundle delivery.');
+          setSubmitting(false);
+          return;
+        }
+      }
+
       if (method === 'momo') {
         const now = new Date();
         const ymd = `${now.getUTCFullYear()}${String(now.getUTCMonth() + 1).padStart(2, '0')}${String(now.getUTCDate()).padStart(2, '0')}`;
