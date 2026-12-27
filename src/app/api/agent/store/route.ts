@@ -51,10 +51,13 @@ export async function GET() {
     if (selErr) {
       const { data: fallbackStore } = await admin
         .from('agent_stores')
-        .select('id, agent_id, agent_email, store_slug, store_name, momo_payout, custom_prices, is_active, updated_at')
+        .select('id, agent_id, agent_email, store_slug, store_name, store_logo, momo_payout, custom_prices, is_active, updated_at')
         .eq('agent_id', user.id)
         .maybeSingle();
-      if (fallbackStore) return NextResponse.json({ store: fallbackStore });
+      if (fallbackStore) {
+        const metaWa = typeof user.user_metadata?.support_whatsapp === 'string' ? user.user_metadata.support_whatsapp : null;
+        return NextResponse.json({ store: { ...fallbackStore, support_whatsapp: metaWa } });
+      }
     } else if (existingStore) {
       return NextResponse.json({ store: existingStore });
     }
@@ -198,10 +201,13 @@ export async function POST(request: Request) {
     if (error && /(store_logo|support_whatsapp)/i.test(error.message)) {
       const retry = await admin
         .from('agent_stores')
-        .upsert(upsertPayload, { onConflict: 'agent_id' })
-        .select('id, agent_id, agent_email, store_slug, store_name, momo_payout, custom_prices, is_active, updated_at')
+        .upsert(
+          { ...upsertPayload, store_logo: storeLogo },
+          { onConflict: 'agent_id' }
+        )
+        .select('id, agent_id, agent_email, store_slug, store_name, store_logo, momo_payout, custom_prices, is_active, updated_at')
         .single();
-      saved = retry.data ? { ...retry.data, store_logo: null, support_whatsapp: null } : null;
+      saved = retry.data ? { ...retry.data, support_whatsapp: supportWhatsapp || null } : null;
       error = retry.error;
     }
 

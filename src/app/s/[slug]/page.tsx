@@ -25,7 +25,7 @@ async function loadAgentStore(slug: string) {
     if (error && /(store_logo|support_whatsapp)/i.test(error.message)) {
       const retry = await admin
         .from('agent_stores')
-        .select('agent_id, store_slug, store_name, custom_prices, is_active')
+        .select('agent_id, store_slug, store_name, store_logo, custom_prices, is_active')
         .eq('store_slug', clean)
         .eq('is_active', true)
         .maybeSingle();
@@ -34,7 +34,7 @@ async function loadAgentStore(slug: string) {
       const meta = (userRes?.user?.user_metadata || {}) as Record<string, unknown>;
       return {
         ...retry.data,
-        store_logo: typeof meta.store_logo === 'string' ? meta.store_logo : null,
+        store_logo: retry.data.store_logo || (typeof meta.store_logo === 'string' ? meta.store_logo : null),
         support_whatsapp: typeof meta.support_whatsapp === 'string' ? meta.support_whatsapp : null,
       };
     }
@@ -62,9 +62,26 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       robots: { index: false, follow: false },
     };
   }
+  const logoUrl = `/api/agent/store/logo/${store.store_slug}`;
   return {
-    title: `${store.store_name} | XpressDataGH Instant Data Store`,
-    description: `Buy MTN, Telecel, and AirtelTigo data bundles 24/7 from ${store.store_name} powered by XpressDataGH.`,
+    title: `${store.store_name} | Instant Data & Digital Store`,
+    description: `Buy MTN, Telecel, and AirtelTigo data bundles 24/7 from ${store.store_name}.`,
+    icons: {
+      icon: logoUrl,
+      shortcut: logoUrl,
+      apple: logoUrl,
+    },
+    openGraph: {
+      title: `${store.store_name} | Instant Data Store`,
+      description: `Buy MTN, Telecel, and AirtelTigo data bundles 24/7 from ${store.store_name}.`,
+      images: [logoUrl],
+    },
+    twitter: {
+      card: 'summary',
+      title: `${store.store_name} | Instant Data Store`,
+      description: `Buy MTN, Telecel, and AirtelTigo data bundles 24/7 from ${store.store_name}.`,
+      images: [logoUrl],
+    },
   };
 }
 
