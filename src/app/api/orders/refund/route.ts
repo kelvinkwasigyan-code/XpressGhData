@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { requestOrderRefund } from '@/lib/store';
 import { createAdminClient, isSupabaseAdminConfigured } from '@/lib/supabase/server';
 import { notifyOrderRefundOrFailure } from '@/lib/notifications';
+import { bsPollOrderStatus, isBundleServerConfigured } from '@/lib/bundle-server';
 
 export async function POST(request: Request) {
   try {
@@ -26,6 +27,24 @@ export async function POST(request: Request) {
           }
           if (existing.status === 'REFUNDED') {
             return NextResponse.json({ error: 'This order has already been refunded.' }, { status: 400 });
+          }
+          if (existing.status === 'PROCESSING') {
+            return NextResponse.json(
+              { error: 'This order is actively processing on the network and cannot be self-refunded.' },
+              { status: 400 }
+            );
+          }
+          if (isBundleServerConfigured()) {
+            const bsRes = await bsPollOrderStatus(String(existing.reference)).catch(() => null);
+            const remote = String(bsRes?.data?.data?.status || bsRes?.data?.status || '').toUpperCase();
+            if (remote === 'DELIVERED' || remote === 'COMPLETED' || remote === 'PROCESSING' || remote === 'PENDING') {
+              const synced = remote === 'DELIVERED' || remote === 'COMPLETED' ? 'DELIVERED' : 'PROCESSING';
+              await admin.from('orders').update({ status: synced }).eq('id', existing.id);
+              return NextResponse.json(
+                { error: `Order is ${synced} on Bundle Server and cannot be refunded.` },
+                { status: 400 }
+              );
+            }
           }
           const { data: updated } = await admin
             .from('orders')

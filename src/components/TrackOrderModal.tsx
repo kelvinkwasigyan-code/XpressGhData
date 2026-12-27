@@ -230,7 +230,7 @@ export function TrackOrderModal({ open, onClose, initialReference = '' }: TrackO
                   label: order.status,
                   classes: 'bg-slate-100 text-slate-700 border-slate-200',
                 };
-                const canRefund = order.status === 'PROCESSING' || order.status === 'ON HOLD';
+                const canRefund = order.status === 'ON HOLD';
                 return (
                   <div
                     key={order.id}
