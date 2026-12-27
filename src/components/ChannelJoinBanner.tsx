@@ -118,8 +118,8 @@ export function ChannelJoinBanner() {
             setBubbleOpen(true);
           }
         }}
-        aria-label="Join EXPRESS DATAGH WhatsApp Channel"
-        title="Join EXPRESS DATAGH WhatsApp Channel"
+        aria-label="Join XpressDataGH WhatsApp Channel"
+        title="Join XpressDataGH WhatsApp Channel"
         className="w-12 h-12 rounded-full bg-white shadow-[0_10px_28px_rgba(22,163,74,0.32)] ring-1 ring-black/5 flex items-center justify-center hover:scale-105 active:scale-95 transition-transform shrink-0"
       >
         <Image

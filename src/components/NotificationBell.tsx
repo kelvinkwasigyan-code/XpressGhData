@@ -17,7 +17,7 @@ export interface AppNotification {
 const DEFAULT_NOTIFICATIONS: AppNotification[] = [
   {
     id: 'notif-channel',
-    title: 'Join EXPRESS DATAGH WhatsApp Channel',
+    title: 'Join XpressDataGH WhatsApp Channel',
     body: 'Get instant promo alerts and network speed updates.',
     time: 'Pinned',
     read: false,

@@ -34,7 +34,7 @@ export function downloadOrderReceipt(order: DataOrder) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `ExpressDataGh-Receipt-${order.reference}.html`;
+  a.download = `XpressDataGH-Receipt-${order.reference}.html`;
   document.body.appendChild(a);
   a.click();
   a.remove();

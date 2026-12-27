@@ -53,7 +53,7 @@ export interface DataOrder {
 }
 
 export const BRAND_INFO = {
-  name: 'Express DataGh',
+  name: 'XpressDataGH',
   shortName: 'Xpress Data GH',
   domain: 'Xpressdatagh.com',
   whatsappDisplay: '0553579668',
@@ -178,7 +178,7 @@ export function generateReceiptHtml(order: DataOrder): string {
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <title>Express DataGh Receipt - ${order.reference}</title>
+  <title>XpressDataGH Receipt - ${order.reference}</title>
   <style>
     body { font-family: system-ui, -apple-system, sans-serif; background: #F3F6FA; color: #071B3A; padding: 24px; }
     .card { max-width: 520px; margin: 0 auto; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 16px; overflow: hidden; }
@@ -195,7 +195,7 @@ export function generateReceiptHtml(order: DataOrder): string {
 <body>
   <div class="card">
     <div class="head">
-      <h1>Express DataGh (XpressDataGh.com)</h1>
+      <h1>XpressDataGH (xpressdatagh.com)</h1>
       <p>Official Automated Order Receipt</p>
     </div>
     <div class="body">

@@ -110,7 +110,7 @@ export function SiteHeader() {
           <Link
             href="/"
             className="relative flex items-center shrink-0"
-            aria-label="Express DataGh Home"
+            aria-label="XpressDataGH Home"
           >
             <svg
               aria-hidden="true"
