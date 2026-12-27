@@ -125,7 +125,7 @@ export const BUNDLES: DataBundle[] = [
   { id: 'startimes-smart', bundleCode: 'STARTIMES-SMART', network: 'OTHER', networkLabel: 'StarTimes', category: 'tv_subscription', volumeLabel: '1 Month', title: 'StarTimes Smart Monthly', validity: '30 Days', retailPrice: 85.0, agentPrice: 80.0, promoPrice: null, requiresSmartcard: true, image: '/startimes.jpg', outOfStock: true },
 ];
 
-const MTN_PREFIXES = ['024', '054', '055', '059', '053'];
+const MTN_PREFIXES = ['024', '054', '055', '059', '053', '025'];
 const TELECEL_PREFIXES = ['020', '050'];
 const AIRTELTIGO_PREFIXES = ['027', '057', '026', '056'];
 

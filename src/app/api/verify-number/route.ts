@@ -37,7 +37,7 @@ export async function POST(request: Request) {
         network: null,
         headline: 'Unrecognized prefix',
         message: `Prefix ${normalized.slice(0, 3)} is not a standard MTN, Telecel, or AirtelTigo prefix.`,
-        tip: 'Standard prefixes: MTN (024, 054, 055, 059, 053), Telecel (020, 050), AirtelTigo (027, 057, 026, 056).',
+        tip: 'Standard prefixes: MTN (024, 025, 053, 054, 055, 059), Telecel (020, 050), AirtelTigo (027, 057, 026, 056).',
       });
     }
 
