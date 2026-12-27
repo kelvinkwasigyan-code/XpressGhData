@@ -31,9 +31,9 @@ export const metadata: Metadata = {
     follow: true,
   },
   icons: {
-    icon: '/logo.png',
-    shortcut: '/logo.png',
-    apple: '/logo.png',
+    icon: '/icon-store.png',
+    shortcut: '/icon-store.png',
+    apple: '/icon-store.png',
   },
   openGraph: {
     title: 'XpressDataGH | Automated Telecom & Digital Store',
