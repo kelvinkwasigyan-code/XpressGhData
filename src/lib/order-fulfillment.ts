@@ -127,69 +127,10 @@ export async function fulfillStoreOrder(input: FulfillOrderInput): Promise<{
 
   const order: DataOrder = result.order;
 
-  // 3. Dispatch to Bundle Server
-  if (isBundleServerConfigured()) {
+  // 3. Atomic DB claim BEFORE dispatching to Bundle Server (prevents webhook + verify double-dispatch race!)
+  const admin = isSupabaseAdminConfigured() ? createAdminClient() : null;
+  if (admin) {
     try {
-      if (
-        (liveBundle.category === 'non_expiry_data' || liveBundle.category === '90_day_data') &&
-        (order.network === 'YELLO' ||
-          order.network === 'TELECEL' ||
-          order.network === 'AIRTELTIGO')
-      ) {
-        const res = await bsPlaceDataOrder({
-          network: order.network,
-          bundleCode: liveBundle.bundleCode,
-          recipientPhone: order.phone,
-          reference: order.reference,
-        });
-
-        if (!res.ok) {
-          console.error('Bundle Server data dispatch error:', res.status, res.data);
-          // Never mark a paid MoMo/Paystack order as REFUNDED automatically; hold for admin retry!
-          order.status =
-            input.method === 'momo'
-              ? 'ON HOLD'
-              : res.status === 400 || res.status === 422
-                ? 'REFUNDED'
-                : 'ON HOLD';
-        } else {
-          const remoteStatus = String(
-            res.data?.data?.status || res.data?.status || ''
-          ).toUpperCase();
-          if (remoteStatus === 'DELIVERED' || remoteStatus === 'COMPLETED') {
-            order.status = 'DELIVERED';
-          }
-        }
-      } else if (liveBundle.category === 'result_checker') {
-        const checkerType = liveBundle.bundleCode === 'BECE' ? 'BECE' : 'WAEC';
-        const res = await bsPlaceCheckerOrder({
-          checkerType,
-          recipientPhone: order.phone,
-          reference: order.reference,
-        });
-
-        if (!res.ok) {
-          console.error('Bundle Server checker dispatch error:', res.status, res.data);
-          order.status = input.method === 'momo' ? 'ON HOLD' : 'ON HOLD';
-        } else {
-          const remoteStatus = String(
-            res.data?.data?.status || res.data?.status || ''
-          ).toUpperCase();
-          if (remoteStatus === 'DELIVERED' || remoteStatus === 'COMPLETED') {
-            order.status = 'DELIVERED';
-          }
-        }
-      }
-    } catch (err) {
-      console.error('Bundle Server dispatch exception:', err);
-      order.status = 'ON HOLD';
-    }
-  }
-
-  // 4. Persist to Supabase `orders` (ensuring `products` row exists first so FK never fails!)
-  if (isSupabaseAdminConfigured()) {
-    try {
-      const admin = createAdminClient();
       await admin
         .from('products')
         .upsert(
@@ -241,15 +182,116 @@ export async function fulfillStoreOrder(input: FulfillOrderInput): Promise<{
 
       const { error: insErr } = await admin.from('orders').insert(orderRow);
       if (insErr) {
+        if (insErr.code === '23505') {
+          const { data: raceWinner } = await admin
+            .from('orders')
+            .select('*')
+            .eq('reference', order.reference)
+            .maybeSingle();
+          if (raceWinner) {
+            return {
+              ok: true,
+              alreadyExists: true,
+              order: {
+                id: String(raceWinner.id),
+                reference: String(raceWinner.reference),
+                phone: String(raceWinner.phone),
+                network: raceWinner.network,
+                bundleId: String(raceWinner.bundle_id || input.bundleId),
+                bundleTitle: String(raceWinner.bundle_title || ''),
+                volumeLabel: String(raceWinner.volume_label || ''),
+                tier: raceWinner.tier === 'agent' ? 'agent' : 'retail',
+                unitPrice: Number(raceWinner.unit_price || 0),
+                gatewayFee: Number(raceWinner.gateway_fee || 0),
+                totalPaid: Number(raceWinner.total_paid || 0),
+                method: raceWinner.method === 'wallet' ? 'wallet' : 'momo',
+                status: raceWinner.status,
+                batchId: String(raceWinner.batch_id || ''),
+                portalId: String(raceWinner.portal_id || ''),
+                position: Number(raceWinner.position || 0),
+                portal: String(raceWinner.portal || 'Bundle Server'),
+                createdAt: String(raceWinner.created_at),
+              },
+            };
+          }
+          return { ok: true, alreadyExists: true, order };
+        }
         console.error('Orders insert warning (retrying fallback):', insErr.message);
-        if (insErr.code !== '23505') {
-          const { agent_id: _a, agent_slug: _s, agent_cost: _c, agent_profit: _p, ...baseRow } =
-            orderRow as Record<string, unknown>;
-          await admin.from('orders').insert({ ...baseRow, bundle_id: null });
+        const { agent_id: _a, agent_slug: _s, agent_cost: _c, agent_profit: _p, ...baseRow } =
+          orderRow as Record<string, unknown>;
+        const { error: fallbackErr } = await admin.from('orders').insert({ ...baseRow, bundle_id: null });
+        if (fallbackErr?.code === '23505') {
+          return { ok: true, alreadyExists: true, order };
         }
       }
     } catch (err) {
-      console.error('Supabase order insert warning:', err);
+      console.error('Supabase order pre-claim warning:', err);
+    }
+  }
+
+  // 4. Dispatch to Bundle Server (only reached by the single winner of the reference lock)
+  if (isBundleServerConfigured()) {
+    try {
+      if (
+        (liveBundle.category === 'non_expiry_data' || liveBundle.category === '90_day_data') &&
+        (order.network === 'YELLO' ||
+          order.network === 'TELECEL' ||
+          order.network === 'AIRTELTIGO')
+      ) {
+        const res = await bsPlaceDataOrder({
+          network: order.network,
+          bundleCode: liveBundle.bundleCode,
+          recipientPhone: order.phone,
+          reference: order.reference,
+        });
+
+        if (!res.ok) {
+          console.error('Bundle Server data dispatch error:', res.status, res.data);
+          order.status =
+            input.method === 'momo'
+              ? 'ON HOLD'
+              : res.status === 400 || res.status === 422
+                ? 'REFUNDED'
+                : 'ON HOLD';
+        } else {
+          const remoteStatus = String(
+            res.data?.data?.status || res.data?.status || ''
+          ).toUpperCase();
+          if (remoteStatus === 'DELIVERED' || remoteStatus === 'COMPLETED') {
+            order.status = 'DELIVERED';
+          }
+        }
+      } else if (liveBundle.category === 'result_checker') {
+        const checkerType = liveBundle.bundleCode === 'BECE' ? 'BECE' : 'WAEC';
+        const res = await bsPlaceCheckerOrder({
+          checkerType,
+          recipientPhone: order.phone,
+          reference: order.reference,
+        });
+
+        if (!res.ok) {
+          console.error('Bundle Server checker dispatch error:', res.status, res.data);
+          order.status = 'ON HOLD';
+        } else {
+          const remoteStatus = String(
+            res.data?.data?.status || res.data?.status || ''
+          ).toUpperCase();
+          if (remoteStatus === 'DELIVERED' || remoteStatus === 'COMPLETED') {
+            order.status = 'DELIVERED';
+          }
+        }
+      }
+    } catch (err) {
+      console.error('Bundle Server dispatch exception:', err);
+      order.status = 'ON HOLD';
+    }
+
+    if (admin) {
+      await admin
+        .from('orders')
+        .update({ status: order.status, updated_at: new Date().toISOString() })
+        .eq('reference', order.reference)
+        .then(() => null, () => null);
     }
   }
 

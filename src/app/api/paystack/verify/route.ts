@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { isPaystackConfigured, paystackVerifyTransaction } from '@/lib/paystack';
 import { fulfillStoreOrder } from '@/lib/order-fulfillment';
+import { resolveAuthoritativeCheckoutPrice, verifyPaystackPaidAmount } from '@/lib/checkout-pricing';
 
 export const dynamic = 'force-dynamic';
 
@@ -43,17 +44,36 @@ export async function GET(request: Request) {
 
     let fulfilledOrder = null;
     if (paid && meta.phone && meta.bundleId) {
-      const parsedCustomPrice = Number(meta.customUnitPrice);
+      const effectiveTier = meta.tier === 'agent' ? 'agent' : 'retail';
+      const authPrice = await resolveAuthoritativeCheckoutPrice({
+        bundleId: String(meta.bundleId).trim(),
+        tier: effectiveTier,
+        agentId: meta.agentId ? String(meta.agentId).trim() : undefined,
+        agentSlug: meta.agentSlug ? String(meta.agentSlug).trim() : undefined,
+      });
+
+      if (!authPrice) {
+        return NextResponse.json({ error: 'Bundle not found for transaction.' }, { status: 400 });
+      }
+
+      const amountCheck = verifyPaystackPaidAmount(tx, authPrice.totalPaid);
+      if (!amountCheck.ok) {
+        return NextResponse.json(
+          { paid: false, error: amountCheck.reason || 'Payment amount mismatch.' },
+          { status: 400 }
+        );
+      }
+
       const fulfillRes = await fulfillStoreOrder({
         customerName: String(meta.customerName || '').trim() || undefined,
         agentName: String(meta.agentName || '').trim() || undefined,
         agentId: String(meta.agentId || '').trim() || undefined,
         agentSlug: String(meta.agentSlug || '').trim() || undefined,
-        customUnitPrice: Number.isFinite(parsedCustomPrice) && parsedCustomPrice > 0 ? parsedCustomPrice : undefined,
+        customUnitPrice: authPrice.unitPrice,
         phone: String(meta.phone).trim(),
         bundleId: String(meta.bundleId).trim(),
         method: 'momo',
-        tier: meta.tier === 'agent' ? 'agent' : 'retail',
+        tier: effectiveTier,
         reference: verifiedRef,
         bypassKillswitchForPaidOrder: true,
       });

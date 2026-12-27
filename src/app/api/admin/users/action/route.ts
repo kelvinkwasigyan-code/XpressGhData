@@ -1,4 +1,4 @@
-﻿import { NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 import { createAdminClient, isSupabaseAdminConfigured } from '@/lib/supabase/server';
 import { logAdminAudit, requireAdminApi } from '@/lib/admin-auth';
 

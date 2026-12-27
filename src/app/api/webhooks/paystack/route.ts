@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createAdminClient, isSupabaseAdminConfigured } from '@/lib/supabase/server';
 import { fulfillStoreOrder } from '@/lib/order-fulfillment';
+import { resolveAuthoritativeCheckoutPrice, verifyPaystackPaidAmount } from '@/lib/checkout-pricing';
 
 export const dynamic = 'force-dynamic';
 
@@ -89,20 +90,34 @@ export async function POST(request: Request) {
           })
           .catch(() => null);
       } else if (meta.phone && meta.bundleId) {
-        const parsedCustomPrice = Number(meta.customUnitPrice);
-        await fulfillStoreOrder({
-          customerName: String(meta.customerName || '').trim() || undefined,
-          agentName: String(meta.agentName || '').trim() || undefined,
-          agentId: String(meta.agentId || '').trim() || undefined,
-          agentSlug: String(meta.agentSlug || '').trim() || undefined,
-          customUnitPrice: Number.isFinite(parsedCustomPrice) && parsedCustomPrice > 0 ? parsedCustomPrice : undefined,
-          phone: String(meta.phone).trim(),
+        const effectiveTier = meta.tier === 'agent' ? 'agent' : 'retail';
+        const authPrice = await resolveAuthoritativeCheckoutPrice({
           bundleId: String(meta.bundleId).trim(),
-          method: 'momo',
-          tier: meta.tier === 'agent' ? 'agent' : 'retail',
-          reference,
-          bypassKillswitchForPaidOrder: true,
+          tier: effectiveTier,
+          agentId: meta.agentId ? String(meta.agentId).trim() : undefined,
+          agentSlug: meta.agentSlug ? String(meta.agentSlug).trim() : undefined,
         });
+        const amountCheck = authPrice
+          ? verifyPaystackPaidAmount(tx, authPrice.totalPaid)
+          : { ok: false, reason: 'Bundle not found' };
+
+        if (authPrice && amountCheck.ok) {
+          await fulfillStoreOrder({
+            customerName: String(meta.customerName || '').trim() || undefined,
+            agentName: String(meta.agentName || '').trim() || undefined,
+            agentId: String(meta.agentId || '').trim() || undefined,
+            agentSlug: String(meta.agentSlug || '').trim() || undefined,
+            customUnitPrice: authPrice.unitPrice,
+            phone: String(meta.phone).trim(),
+            bundleId: String(meta.bundleId).trim(),
+            method: 'momo',
+            tier: effectiveTier,
+            reference,
+            bypassKillswitchForPaidOrder: true,
+          });
+        } else {
+          console.error('Paystack webhook amount verification rejected:', reference, amountCheck.reason);
+        }
       }
     }
 
