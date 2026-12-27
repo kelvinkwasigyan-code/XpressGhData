@@ -88,8 +88,6 @@ export function AdminConsoleClient() {
   const [dispatchPhone, setDispatchPhone] = useState('');
   const [dispatchReason, setDispatchReason] = useState('');
   const [dispatching, setDispatching] = useState(false);
-
-  useLockBodyScroll(drawerOpen || dispatchModalOpen || Boolean(metricDetailModal));
   const [orders, setOrders] = useState<DataOrder[]>([]);
   const [stockBalance, setStockBalance] = useState<number>(0);
   const [orderSearch, setOrderSearch] = useState('');
@@ -116,6 +114,39 @@ export function AdminConsoleClient() {
   const [wholesaleCosts, setWholesaleCosts] = useState<Record<string, number>>({});
   const [toast, setToast] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [profiles, setProfiles] = useState<Array<{ id: string; email?: string; full_name?: string; phone?: string; role: string; wallet_balance: number }>>([]);
+  const [agentDirectory, setAgentDirectory] = useState<
+    Array<{
+      agentId: string;
+      fullName: string;
+      email: string;
+      storeName: string;
+      storeSlug: string;
+      phone: string;
+      supportWhatsapp: string;
+      momoPayout: string;
+      region: string;
+      dailyOrdersTarget: string;
+      customPricesCount: number;
+      isActive: boolean;
+      createdAt: string;
+    }>
+  >([]);
+  const [selectedAgentDetail, setSelectedAgentDetail] = useState<{
+    agentId: string;
+    fullName: string;
+    email: string;
+    storeName: string;
+    storeSlug: string;
+    phone: string;
+    supportWhatsapp: string;
+    momoPayout: string;
+    region: string;
+    dailyOrdersTarget: string;
+    customPricesCount: number;
+    isActive: boolean;
+    createdAt: string;
+  } | null>(null);
+  useLockBodyScroll(drawerOpen || dispatchModalOpen || Boolean(metricDetailModal) || Boolean(selectedAgentDetail));
   const [withdrawals, setWithdrawals] = useState<Array<{ id: string; agent_email?: string; momo_number: string; amount: number; status: string; transfer_reference?: string }>>([]);
   const [promoCodes, setPromoCodes] = useState<Array<{ id: string; code: string; discount_percent: number; max_uses: number; uses_count: number; is_active: boolean }>>([]);
   const [dbWebhookLogs, setDbWebhookLogs] = useState<Array<{ id: string; provider: string; event_type: string; reference?: string; status: string; created_at: string }>>([]);
@@ -348,6 +379,7 @@ export function AdminConsoleClient() {
         const ov = await overviewRes.json();
         if (Array.isArray(ov.orders)) setOrders(ov.orders);
         if (Array.isArray(ov.profiles)) setProfiles(ov.profiles);
+        if (Array.isArray(ov.agentDirectory)) setAgentDirectory(ov.agentDirectory);
         if (Array.isArray(ov.withdrawals)) setWithdrawals(ov.withdrawals);
         if (Array.isArray(ov.promoCodes)) setPromoCodes(ov.promoCodes);
         if (Array.isArray(ov.webhookLogs)) setDbWebhookLogs(ov.webhookLogs);
@@ -1836,26 +1868,111 @@ export function AdminConsoleClient() {
             </div>
           )}
 
-          {activeTab === 'agents' && (
-            <div className="rounded-[24px] bg-white border border-slate-200/80 shadow-xs p-5 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-base font-extrabold text-[#071B3A]">Users &amp; Agents Directory</h2>
-                  <p className="text-xs text-slate-500">
-                    {profiles.length} registered user(s) &bull; {agentOrders.length} agent order(s)
-                  </p>
+          {activeTab === 'agents' && (() => {
+            const q = userSearch.trim().toLowerCase();
+            const filteredAgents = agentDirectory.filter(
+              (a) =>
+                !q ||
+                `${a.fullName} ${a.email} ${a.storeName} ${a.storeSlug} ${a.phone} ${a.supportWhatsapp} ${a.momoPayout} ${a.region}`
+                  .toLowerCase()
+                  .includes(q)
+            );
+            return (
+              <div className="space-y-4">
+                <div className="rounded-[24px] bg-white border border-slate-200/80 shadow-xs p-5 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h2 className="text-base font-extrabold text-[#071B3A]">Registered Agents &amp; Stores</h2>
+                      <p className="text-xs text-slate-500">
+                        {agentDirectory.length} agent store(s) &bull; {agentOrders.length} agent order(s)
+                      </p>
+                    </div>
+                    <div className="relative w-full sm:w-72">
+                      <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="search"
+                        value={userSearch}
+                        onChange={(e) => setUserSearch(e.target.value)}
+                        placeholder="Search name, store, phone, MoMo, email..."
+                        className="w-full h-9 pl-9 pr-3 rounded-full bg-[#F3F6FA] border border-slate-200 text-xs text-[#071B3A]"
+                      />
+                    </div>
+                  </div>
+
+                  {filteredAgents.length === 0 ? (
+                    <p className="py-6 text-center text-xs text-slate-400">No matching agents found.</p>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      {filteredAgents.map((agent) => (
+                        <div
+                          key={agent.agentId || agent.email}
+                          className="rounded-2xl bg-[#F3F6FA] border border-slate-200/80 p-4 flex flex-col justify-between gap-3"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="text-sm font-extrabold text-[#071B3A] truncate">
+                                {agent.storeName || agent.fullName}
+                              </p>
+                              <p className="text-xs font-semibold text-slate-600 truncate">
+                                {agent.fullName} &bull; {agent.email || 'No email'}
+                              </p>
+                              {agent.storeSlug && (
+                                <p className="text-[11px] font-mono text-[#1677FF] truncate slashed-zero mt-0.5">
+                                  {agent.storeSlug}.xpressdatagh.com
+                                </p>
+                              )}
+                            </div>
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                                agent.isActive
+                                  ? 'bg-[#16A34A]/12 text-[#16A34A]'
+                                  : 'bg-rose-500/12 text-rose-600'
+                              }`}
+                            >
+                              {agent.isActive ? 'Active' : 'Paused'}
+                            </span>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-2 text-[11px] text-slate-600 slashed-zero">
+                            <div>
+                              <span className="text-slate-400 block">Phone / WhatsApp</span>
+                              <strong className="text-[#071B3A]">
+                                {agent.supportWhatsapp || agent.phone || 'Not set'}
+                              </strong>
+                            </div>
+                            <div>
+                              <span className="text-slate-400 block">MoMo Payout</span>
+                              <strong className="text-[#071B3A]">{agent.momoPayout || 'Not set'}</strong>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-200/70">
+                            <span className="text-[11px] text-slate-500">
+                              {agent.region || 'Ghana'} &bull; {agent.customPricesCount} custom price(s)
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setSelectedAgentDetail(agent)}
+                              className="px-3 py-1.5 rounded-full bg-[#071B3A] hover:bg-[#145DA0] text-white text-[11px] font-bold whitespace-nowrap transition-colors"
+                            >
+                              View Details
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
-                <div className="relative w-full sm:w-64">
-                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="search"
-                    value={userSearch}
-                    onChange={(e) => setUserSearch(e.target.value)}
-                    placeholder="Search name, email, phone..."
-                    className="w-full h-9 pl-9 pr-3 rounded-full bg-[#F3F6FA] border border-slate-200 text-xs text-[#071B3A]"
-                  />
-                </div>
-              </div>
+
+                <div className="rounded-[24px] bg-white border border-slate-200/80 shadow-xs p-5 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h2 className="text-base font-extrabold text-[#071B3A]">Users &amp; Role Controls</h2>
+                      <p className="text-xs text-slate-500">
+                        {profiles.length} profile record(s) in database
+                      </p>
+                    </div>
+                  </div>
               <div className="overflow-x-auto">
                 <table className="admin-stack admin-stack-agents w-full sm:min-w-[640px] text-left text-xs">
                   <thead className="bg-[#F8FAFC] text-slate-400 uppercase text-[10px]">
@@ -1993,7 +2110,9 @@ export function AdminConsoleClient() {
                 </form>
               )}
             </div>
-          )}
+          </div>
+          );
+          })()}
 
           {activeTab === 'payouts' && (
             <div className="space-y-4">
@@ -3430,6 +3549,72 @@ export function AdminConsoleClient() {
           </div>
         );
       })()}
+      {selectedAgentDetail && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#071B3A]/55 backdrop-blur-xs">
+          <div className="w-full max-w-lg rounded-[28px] bg-white border border-slate-200/80 shadow-2xl overflow-hidden animate-sheet-up">
+            <div className="px-6 py-4 border-b border-slate-200/80 flex items-center justify-between gap-3">
+              <div>
+                <h3 className="text-base font-extrabold text-[#071B3A]">
+                  {selectedAgentDetail.storeName || selectedAgentDetail.fullName}
+                </h3>
+                <p className="text-xs text-slate-500">Agent Store &amp; Contact Details</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedAgentDetail(null)}
+                className="w-8 h-8 rounded-full bg-[#F3F6FA] hover:bg-slate-200 text-[#071B3A] flex items-center justify-center shrink-0"
+                aria-label="Close agent details"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-6 space-y-3 text-xs">
+              {[
+                { label: 'Full Name', value: selectedAgentDetail.fullName || 'Not set' },
+                { label: 'Email', value: selectedAgentDetail.email || 'Not set' },
+                { label: 'Store Name', value: selectedAgentDetail.storeName || 'Not set' },
+                {
+                  label: 'Subdomain',
+                  value: selectedAgentDetail.storeSlug
+                    ? `https://${selectedAgentDetail.storeSlug}.xpressdatagh.com`
+                    : 'Not set',
+                },
+                { label: 'Phone Number', value: selectedAgentDetail.phone || 'Not set' },
+                { label: 'WhatsApp Support', value: selectedAgentDetail.supportWhatsapp || 'Not set' },
+                { label: 'MoMo Payout Number', value: selectedAgentDetail.momoPayout || 'Not set' },
+                { label: 'Region', value: selectedAgentDetail.region || 'Not set' },
+                { label: 'Daily Orders Target', value: selectedAgentDetail.dailyOrdersTarget || 'Not set' },
+                { label: 'Custom Bundle Prices', value: `${selectedAgentDetail.customPricesCount} bundle(s)` },
+                {
+                  label: 'Joined',
+                  value: selectedAgentDetail.createdAt
+                    ? new Date(selectedAgentDetail.createdAt).toLocaleString()
+                    : 'Unknown',
+                },
+              ].map((row) => (
+                <div key={row.label} className="flex items-center justify-between gap-3 py-1.5 border-b border-slate-100">
+                  <span className="text-slate-500 font-semibold">{row.label}</span>
+                  <span className="font-bold text-[#071B3A] text-right slashed-zero break-all">
+                    {row.value}
+                  </span>
+                </div>
+              ))}
+              {selectedAgentDetail.storeSlug && (
+                <div className="pt-2 flex justify-end">
+                  <a
+                    href={`https://${selectedAgentDetail.storeSlug}.xpressdatagh.com`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-4 py-2 rounded-full bg-[#1677FF] hover:bg-[#145DA0] text-white text-xs font-bold whitespace-nowrap"
+                  >
+                    Open Agent Storefront &rarr;
+                  </a>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
       {toast && (
         <div
           role="status"
