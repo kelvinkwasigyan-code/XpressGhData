@@ -85,25 +85,18 @@ export function SplashScreen() {
         <div className="animate-splash-enter flex flex-col items-center gap-3">
           <div className="relative flex items-center justify-center">
             <span className="absolute inset-0 rounded-2xl border-2 border-[#1677FF]/35 animate-splash-ring" />
-            <div className="animate-splash-pulse rounded-2xl bg-white p-2 shadow-[0_12px_32px_rgba(7,27,58,0.12)] border border-slate-200/80">
+            <div className="animate-splash-pulse rounded-2xl bg-white p-2.5 shadow-[0_12px_32px_rgba(7,27,58,0.12)] border border-slate-200/80">
               <Image
                 src="/icon-store-192.png"
                 alt="XpressDataGH"
-                width={64}
-                height={64}
-                className="w-14 h-14 object-contain"
+                width={76}
+                height={76}
+                className="w-16 h-16 object-contain"
                 priority
               />
             </div>
           </div>
-          <Image
-            src="/logo.png"
-            alt="XpressDataGH"
-            width={220}
-            height={58}
-            className="h-11 sm:h-12 w-auto object-contain"
-            priority
-          />
+          <p className="text-lg font-extrabold tracking-tight text-[#071B3A]">XpressDataGH</p>
         </div>
 
         {/* Sleek Apple-style progress bar */}
