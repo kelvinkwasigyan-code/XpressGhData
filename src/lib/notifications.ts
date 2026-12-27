@@ -51,10 +51,19 @@ function wrapAdminEmailCard(params: {
   return `
     <div style="font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;max-width:560px;margin:0 auto;background:#f3f6fa;padding:20px;border-radius:20px;color:#071b3a;">
       <div style="background:linear-gradient(135deg,#071b3a 0%,#145da0 55%,#1677ff 100%);color:#ffffff;padding:22px 24px;border-radius:16px 16px 0 0;">
-        <div style="display:inline-block;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,0.16);font-size:11px;font-weight:800;letter-spacing:0.04em;text-transform:uppercase;">
-          ${params.badge}
-        </div>
-        <h2 style="margin:10px 0 4px;font-size:20px;font-weight:800;color:#ffffff;">${params.title}</h2>
+        <table role="presentation" style="width:100%;border-collapse:collapse;margin-bottom:10px;">
+          <tr>
+            <td style="vertical-align:middle;width:44px;">
+              <img src="https://xpressdatagh.com/icon-store-192.png" alt="XpressDataGH" width="38" height="38" style="display:block;width:38px;height:38px;border-radius:10px;background:#ffffff;padding:2px;border:0;" />
+            </td>
+            <td style="vertical-align:middle;padding-left:10px;">
+              <span style="display:inline-block;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,0.16);font-size:11px;font-weight:800;letter-spacing:0.04em;text-transform:uppercase;color:#ffffff;">
+                ${params.badge}
+              </span>
+            </td>
+          </tr>
+        </table>
+        <h2 style="margin:6px 0 4px;font-size:20px;font-weight:800;color:#ffffff;">${params.title}</h2>
         <p style="margin:0;font-size:13px;color:#bae6fd;">${params.subtitle}</p>
       </div>
       <div style="background:#ffffff;padding:20px 24px;border:1px solid #e2e8f0;border-top:3px solid ${params.accentColor};border-radius:0 0 16px 16px;">
