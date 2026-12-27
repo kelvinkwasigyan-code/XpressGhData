@@ -78,6 +78,9 @@ export function AdminConsoleClient() {
 
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [metricDetailModal, setMetricDetailModal] = useState<
+    'revenue' | 'storefront_profit' | 'agent_profit' | null
+  >(null);
   const [overviewRange, setOverviewRange] = useState<'today' | '7d' | '30d' | 'all'>('all');
   const [dispatchModalOpen, setDispatchModalOpen] = useState(false);
   const [dispatchBundleId, setDispatchBundleId] = useState(BUNDLES[0]?.id || 'mtn-1gb');
@@ -1264,11 +1267,15 @@ export function AdminConsoleClient() {
                     {overviewRange === 'all' ? 'All-time volume' : `Selected range`}
                   </p>
                 </div>
-                <div className="rounded-2xl bg-[linear-gradient(135deg,#059669_0%,#10B981_100%)] text-white p-4 shadow-md shadow-emerald-600/20">
+                <button
+                  type="button"
+                  onClick={() => setMetricDetailModal('revenue')}
+                  className="text-left rounded-2xl bg-[linear-gradient(135deg,#059669_0%,#10B981_100%)] text-white p-4 shadow-md shadow-emerald-600/20 hover:brightness-105 active:scale-[0.98] transition-all cursor-pointer"
+                >
                   <p className="text-[11px] font-bold uppercase text-white/85">Gross Revenue</p>
                   <p className="text-xl sm:text-2xl font-extrabold mt-1 tabular-nums slashed-zero">{formatGHS(totalRevenue)}</p>
-                  <p className="text-[11px] text-white/85 mt-1 font-semibold">Paystack &amp; Wallet</p>
-                </div>
+                  <p className="text-[11px] text-white/90 mt-1 font-semibold">Paystack &bull; Tap for details &rarr;</p>
+                </button>
                 <div className="rounded-2xl bg-[linear-gradient(135deg,#F59E0B_0%,#FFCC00_100%)] text-[#071B3A] p-4 shadow-md shadow-amber-500/20">
                   <p className="text-[11px] font-bold uppercase text-[#071B3A]/80">Agent Orders</p>
                   <p className="text-xl sm:text-2xl font-extrabold mt-1 tabular-nums slashed-zero">{agentOrders.length}</p>
@@ -1278,20 +1285,28 @@ export function AdminConsoleClient() {
 
               {/* Profit Breakdown (Storefront vs Agents) */}
               <div className="grid grid-cols-2 gap-2.5 sm:gap-4">
-                <div className="rounded-2xl bg-white border border-slate-200/80 p-3.5 sm:p-4 shadow-xs">
+                <button
+                  type="button"
+                  onClick={() => setMetricDetailModal('storefront_profit')}
+                  className="text-left rounded-2xl bg-white border border-slate-200/80 hover:border-[#16A34A]/50 p-3.5 sm:p-4 shadow-xs active:scale-[0.98] transition-all cursor-pointer"
+                >
                   <p className="text-[11px] font-bold uppercase text-slate-500">Storefront Profit</p>
                   <p className="text-lg sm:text-xl font-extrabold mt-1 tabular-nums slashed-zero text-[#16A34A]">
                     {formatGHS(storefrontProfit)}
                   </p>
-                  <p className="text-[11px] text-slate-500 mt-0.5">Retail minus wholesale</p>
-                </div>
-                <div className="rounded-2xl bg-white border border-slate-200/80 p-3.5 sm:p-4 shadow-xs">
+                  <p className="text-[11px] text-slate-500 mt-0.5">Retail minus wholesale &bull; Tap &rarr;</p>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMetricDetailModal('agent_profit')}
+                  className="text-left rounded-2xl bg-white border border-slate-200/80 hover:border-[#1677FF]/50 p-3.5 sm:p-4 shadow-xs active:scale-[0.98] transition-all cursor-pointer"
+                >
                   <p className="text-[11px] font-bold uppercase text-slate-500">Agent Profit</p>
                   <p className="text-lg sm:text-xl font-extrabold mt-1 tabular-nums slashed-zero text-[#1677FF]">
                     {formatGHS(agentProfit)}
                   </p>
-                  <p className="text-[11px] text-slate-500 mt-0.5">Agent price minus wholesale</p>
-                </div>
+                  <p className="text-[11px] text-slate-500 mt-0.5">Agent minus wholesale &bull; Tap &rarr;</p>
+                </button>
               </div>
 
               {/* Live Delivery Tracker (Bundle Server Realtime Sync) */}
@@ -3190,6 +3205,190 @@ export function AdminConsoleClient() {
           </form>
         </div>
       )}
+      {metricDetailModal && (() => {
+        const paystackWebhooks = dbWebhookLogs.filter(
+          (w) => String(w.provider || '').toLowerCase() === 'paystack'
+        );
+        const profitRows = rangeOrders
+          .filter((o) => {
+            if (o.status === 'REFUNDED') return false;
+            return metricDetailModal === 'agent_profit' ? o.tier === 'agent' : o.tier !== 'agent';
+          })
+          .map((o) => {
+            const ws = wholesaleCosts[o.bundleId] ?? 0;
+            const profit = ws > 0 ? o.unitPrice - ws : 0;
+            return { ...o, ws, profit };
+          });
+        const sumUnit = rangeOrders.reduce((s, o) => s + o.unitPrice, 0);
+        const sumFees = rangeOrders.reduce((s, o) => s + o.gatewayFee, 0);
+        const sumWs = profitRows.reduce((s, r) => s + r.ws, 0);
+        const sumProfit = profitRows.reduce((s, r) => s + r.profit, 0);
+        const sumSales = profitRows.reduce((s, r) => s + r.unitPrice, 0);
+
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#071B3A]/55 backdrop-blur-xs">
+            <div className="w-full max-w-2xl max-h-[85svh] flex flex-col rounded-[28px] bg-white border border-slate-200/80 shadow-2xl overflow-hidden animate-sheet-up">
+              <div className="px-6 py-4 border-b border-slate-200/80 flex items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-base font-extrabold text-[#071B3A]">
+                    {metricDetailModal === 'revenue'
+                      ? 'Gross Revenue & Paystack Payments'
+                      : metricDetailModal === 'storefront_profit'
+                        ? 'Storefront Profit Breakdown'
+                        : 'Agent Profit Breakdown'}
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    {metricDetailModal === 'revenue'
+                      ? `${rangeOrders.length} orders &bull; ${paystackWebhooks.length} Paystack webhook events`
+                      : `${profitRows.length} active orders in selected range`}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setMetricDetailModal(null)}
+                  className="w-8 h-8 rounded-full bg-[#F3F6FA] hover:bg-slate-200 text-[#071B3A] flex items-center justify-center shrink-0"
+                  aria-label="Close breakdown"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="p-5 overflow-y-auto space-y-4">
+                {metricDetailModal === 'revenue' ? (
+                  <>
+                    <div className="grid grid-cols-3 gap-2.5 text-xs">
+                      <div className="rounded-2xl bg-[#F3F6FA] p-3">
+                        <p className="text-[10px] font-bold uppercase text-slate-500">Total Paid</p>
+                        <p className="text-sm sm:text-base font-extrabold text-[#071B3A] slashed-zero mt-0.5">
+                          {formatGHS(totalRevenue)}
+                        </p>
+                      </div>
+                      <div className="rounded-2xl bg-[#F3F6FA] p-3">
+                        <p className="text-[10px] font-bold uppercase text-slate-500">Bundle Sales</p>
+                        <p className="text-sm sm:text-base font-extrabold text-[#16A34A] slashed-zero mt-0.5">
+                          {formatGHS(sumUnit)}
+                        </p>
+                      </div>
+                      <div className="rounded-2xl bg-[#F3F6FA] p-3">
+                        <p className="text-[10px] font-bold uppercase text-slate-500">Paystack Fees</p>
+                        <p className="text-sm sm:text-base font-extrabold text-[#1677FF] slashed-zero mt-0.5">
+                          {formatGHS(sumFees)}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+                        Paid Orders ({rangeOrders.length})
+                      </p>
+                      {rangeOrders.length === 0 ? (
+                        <p className="text-xs text-slate-400 py-4 text-center">No orders in this range.</p>
+                      ) : (
+                        <div className="divide-y divide-slate-100 border border-slate-200/80 rounded-2xl overflow-hidden">
+                          {rangeOrders.slice(0, 40).map((o) => (
+                            <div key={o.reference} className="px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs">
+                              <div className="min-w-0">
+                                <p className="font-mono font-bold text-[#071B3A] truncate slashed-zero">{o.reference}</p>
+                                <p className="text-[11px] text-slate-500 truncate">
+                                  {o.bundleTitle} &bull; {o.phone}
+                                </p>
+                              </div>
+                              <div className="text-right shrink-0">
+                                <p className="font-extrabold text-[#16A34A] slashed-zero">{formatGHS(o.totalPaid)}</p>
+                                <p className="text-[10px] text-slate-400 slashed-zero">
+                                  {formatGHS(o.unitPrice)} + {formatGHS(o.gatewayFee)} fee
+                                </p>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {paystackWebhooks.length > 0 && (
+                      <div className="space-y-2">
+                        <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+                          Recent Paystack Webhooks ({paystackWebhooks.length})
+                        </p>
+                        <div className="divide-y divide-slate-100 border border-slate-200/80 rounded-2xl overflow-hidden">
+                          {paystackWebhooks.slice(0, 20).map((w, idx) => (
+                            <div key={String(w.id || idx)} className="px-3.5 py-2 flex items-center justify-between gap-2 text-xs">
+                              <div className="min-w-0">
+                                <p className="font-mono font-bold text-[#071B3A] truncate slashed-zero">
+                                  {String(w.reference || 'N/A')}
+                                </p>
+                                <p className="text-[10px] text-slate-500">{String(w.event_type || 'charge.success')}</p>
+                              </div>
+                              <span className="px-2 py-0.5 rounded-full bg-[#16A34A]/12 text-[#16A34A] text-[10px] font-bold">
+                                {String(w.status || 'success')}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <div className="grid grid-cols-3 gap-2.5 text-xs">
+                      <div className="rounded-2xl bg-[#F3F6FA] p-3">
+                        <p className="text-[10px] font-bold uppercase text-slate-500">Sales</p>
+                        <p className="text-sm sm:text-base font-extrabold text-[#071B3A] slashed-zero mt-0.5">
+                          {formatGHS(sumSales)}
+                        </p>
+                      </div>
+                      <div className="rounded-2xl bg-[#F3F6FA] p-3">
+                        <p className="text-[10px] font-bold uppercase text-slate-500">Wholesale Cost</p>
+                        <p className="text-sm sm:text-base font-extrabold text-slate-700 slashed-zero mt-0.5">
+                          {formatGHS(sumWs)}
+                        </p>
+                      </div>
+                      <div className="rounded-2xl bg-[#F3F6FA] p-3">
+                        <p className="text-[10px] font-bold uppercase text-slate-500">Net Profit</p>
+                        <p
+                          className={`text-sm sm:text-base font-extrabold slashed-zero mt-0.5 ${
+                            sumProfit >= 0 ? 'text-[#16A34A]' : 'text-rose-600'
+                          }`}
+                        >
+                          {formatGHS(sumProfit)}
+                        </p>
+                      </div>
+                    </div>
+
+                    {profitRows.length === 0 ? (
+                      <p className="text-xs text-slate-400 py-6 text-center">
+                        No non-refunded {metricDetailModal === 'agent_profit' ? 'agent' : 'storefront'} orders in this range.
+                      </p>
+                    ) : (
+                      <div className="divide-y divide-slate-100 border border-slate-200/80 rounded-2xl overflow-hidden">
+                        {profitRows.map((r) => (
+                          <div key={r.reference} className="px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs">
+                            <div className="min-w-0">
+                              <p className="font-mono font-bold text-[#071B3A] truncate slashed-zero">{r.reference}</p>
+                              <p className="text-[11px] text-slate-500 truncate">
+                                {r.bundleTitle} &bull; {r.status}
+                              </p>
+                            </div>
+                            <div className="text-right shrink-0">
+                              <p className={`font-extrabold slashed-zero ${r.profit >= 0 ? 'text-[#16A34A]' : 'text-rose-600'}`}>
+                                {r.profit >= 0 ? '+' : ''}
+                                {formatGHS(r.profit)}
+                              </p>
+                              <p className="text-[10px] text-slate-400 slashed-zero">
+                                {formatGHS(r.unitPrice)} &minus; {formatGHS(r.ws)} ws
+                              </p>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
       {toast && (
         <div
           role="status"
