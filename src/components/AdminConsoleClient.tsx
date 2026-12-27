@@ -64,6 +64,7 @@ const STATUS_STYLE: Record<string, string> = {
 
 export function AdminConsoleClient() {
   const [unlocked, setUnlocked] = useState(false);
+  const [checkingSession, setCheckingSession] = useState(true);
   const [pin, setPin] = useState('');
   const [currentPwd, setCurrentPwd] = useState('');
   const [newPwd, setNewPwd] = useState('');
@@ -487,10 +488,15 @@ export function AdminConsoleClient() {
     try {
       const saved = window.sessionStorage.getItem('xdg_admin_session_pwd');
       if (saved && saved.trim()) {
-        void loadConsoleData(saved.trim(), false);
+        const cleanSaved = saved.trim();
+        setPin(cleanSaved);
+        setUnlocked(true);
+        void loadConsoleData(cleanSaved, false);
       }
     } catch {
       // ignore storage errors
+    } finally {
+      setCheckingSession(false);
     }
   }, [loadConsoleData]);
 
@@ -550,6 +556,16 @@ export function AdminConsoleClient() {
     }
     return { storefrontProfit: store, agentProfit: agent };
   }, [rangeOrders, wholesaleCosts]);
+
+  if (checkingSession) {
+    return (
+      <div className="min-h-svh bg-[#07111F] text-white flex items-center justify-center px-4 py-10">
+        <div className="rounded-[24px] bg-[#0F2744]/80 border border-[#00D9FF]/25 px-6 py-4 text-sm font-bold text-[#00D9FF] shadow-lg">
+          Loading Administrative Console...
+        </div>
+      </div>
+    );
+  }
 
   if (!unlocked) {
     return (
