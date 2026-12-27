@@ -198,6 +198,7 @@ export function AdminConsoleClient() {
   >([]);
   const [savingNotif, setSavingNotif] = useState(false);
   const [testingNotif, setTestingNotif] = useState(false);
+  const [deletingAgentId, setDeletingAgentId] = useState<string | null>(null);
   const [depositLogAmount, setDepositLogAmount] = useState('');
   const [telegramAlertsEnabled, setTelegramAlertsEnabled] = useState(true);
   const [togglingTelegram, setTogglingTelegram] = useState(false);
@@ -1950,13 +1951,56 @@ export function AdminConsoleClient() {
                             <span className="text-[11px] text-slate-500">
                               {agent.region || 'Ghana'} &bull; {agent.customPricesCount} custom price(s)
                             </span>
-                            <button
-                              type="button"
-                              onClick={() => setSelectedAgentDetail(agent)}
-                              className="px-3 py-1.5 rounded-full bg-[#071B3A] hover:bg-[#145DA0] text-white text-[11px] font-bold whitespace-nowrap transition-colors"
-                            >
-                              View Details
-                            </button>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => setSelectedAgentDetail(agent)}
+                                className="px-3 py-1.5 rounded-full bg-[#071B3A] hover:bg-[#145DA0] text-white text-[11px] font-bold whitespace-nowrap transition-colors"
+                              >
+                                View Details
+                              </button>
+                              <button
+                                type="button"
+                                disabled={deletingAgentId === agent.agentId}
+                                onClick={async () => {
+                                  if (
+                                    !window.confirm(
+                                      `Delete agent "${agent.storeName || agent.fullName}" (${agent.email || agent.agentId})? This removes their account and store permanently.`
+                                    )
+                                  ) {
+                                    return;
+                                  }
+                                  setDeletingAgentId(agent.agentId);
+                                  try {
+                                    const res = await fetch('/api/admin/users/action', {
+                                      method: 'POST',
+                                      headers: { 'Content-Type': 'application/json', 'x-admin-pin': pin },
+                                      body: JSON.stringify({
+                                        userId: agent.agentId,
+                                        email: agent.email,
+                                        action: 'delete_agent',
+                                      }),
+                                    });
+                                    const data = await res.json().catch(() => ({}));
+                                    if (!res.ok) {
+                                      showToast('err', data.error || 'Could not delete agent.');
+                                      return;
+                                    }
+                                    setAgentDirectory((prev) => prev.filter((a) => a.agentId !== agent.agentId));
+                                    setProfiles((prev) => prev.filter((p) => p.id !== agent.agentId));
+                                    if (selectedAgentDetail?.agentId === agent.agentId) setSelectedAgentDetail(null);
+                                    showToast('ok', `Deleted agent ${agent.storeName || agent.fullName}`);
+                                  } catch {
+                                    showToast('err', 'Network error deleting agent.');
+                                  } finally {
+                                    setDeletingAgentId(null);
+                                  }
+                                }}
+                                className="px-3 py-1.5 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-[11px] font-bold whitespace-nowrap transition-colors disabled:opacity-50"
+                              >
+                                {deletingAgentId === agent.agentId ? 'Deleting...' : 'Delete'}
+                              </button>
+                            </div>
                           </div>
                         </div>
                       ))}
@@ -3599,8 +3643,50 @@ export function AdminConsoleClient() {
                   </span>
                 </div>
               ))}
-              {selectedAgentDetail.storeSlug && (
-                <div className="pt-2 flex justify-end">
+              <div className="pt-2 flex flex-wrap items-center justify-between gap-2">
+                <button
+                  type="button"
+                  disabled={deletingAgentId === selectedAgentDetail.agentId}
+                  onClick={async () => {
+                    const target = selectedAgentDetail;
+                    if (
+                      !window.confirm(
+                        `Delete agent "${target.storeName || target.fullName}" (${target.email || target.agentId})? This removes their account and store permanently.`
+                      )
+                    ) {
+                      return;
+                    }
+                    setDeletingAgentId(target.agentId);
+                    try {
+                      const res = await fetch('/api/admin/users/action', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'x-admin-pin': pin },
+                        body: JSON.stringify({
+                          userId: target.agentId,
+                          email: target.email,
+                          action: 'delete_agent',
+                        }),
+                      });
+                      const data = await res.json().catch(() => ({}));
+                      if (!res.ok) {
+                        showToast('err', data.error || 'Could not delete agent.');
+                        return;
+                      }
+                      setAgentDirectory((prev) => prev.filter((a) => a.agentId !== target.agentId));
+                      setProfiles((prev) => prev.filter((p) => p.id !== target.agentId));
+                      setSelectedAgentDetail(null);
+                      showToast('ok', `Deleted agent ${target.storeName || target.fullName}`);
+                    } catch {
+                      showToast('err', 'Network error deleting agent.');
+                    } finally {
+                      setDeletingAgentId(null);
+                    }
+                  }}
+                  className="px-4 py-2 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-xs font-bold whitespace-nowrap disabled:opacity-50"
+                >
+                  {deletingAgentId === selectedAgentDetail.agentId ? 'Deleting...' : 'Delete Agent'}
+                </button>
+                {selectedAgentDetail.storeSlug && (
                   <a
                     href={`https://${selectedAgentDetail.storeSlug}.xpressdatagh.com`}
                     target="_blank"
@@ -3609,8 +3695,8 @@ export function AdminConsoleClient() {
                   >
                     Open Agent Storefront &rarr;
                   </a>
-                </div>
-              )}
+                )}
+              </div>
             </div>
           </div>
         </div>

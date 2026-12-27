@@ -15,10 +15,11 @@ export async function POST(request: Request) {
   try {
     const body = (await request.json()) as {
       userId?: string;
-      action?: 'set_role' | 'wallet_adjust';
+      action?: 'set_role' | 'wallet_adjust' | 'delete_agent';
       role?: 'customer' | 'agent' | 'admin';
       amount?: number;
       reason?: string;
+      email?: string;
     };
 
     if (!body.userId || !body.action) {
@@ -26,6 +27,38 @@ export async function POST(request: Request) {
     }
 
     const admin = createAdminClient();
+
+    if (body.action === 'delete_agent') {
+      const { data: existingProfile } = await admin
+        .from('profiles')
+        .select('id, email, role')
+        .eq('id', body.userId)
+        .maybeSingle();
+
+      if (existingProfile?.role === 'admin') {
+        return NextResponse.json({ error: 'Cannot delete an admin account.' }, { status: 403 });
+      }
+
+      await admin.from('agent_stores').delete().eq('agent_id', body.userId).then(() => null, () => null);
+      await admin.from('profiles').delete().eq('id', body.userId).then(() => null, () => null);
+
+      const { error: authDelErr } = await admin.auth.admin.deleteUser(body.userId);
+      if (authDelErr && !/not found/i.test(authDelErr.message)) {
+        return NextResponse.json({ error: authDelErr.message }, { status: 500 });
+      }
+
+      await logAdminAudit({
+        actorId: auth.actorId,
+        actorEmail: auth.actorEmail,
+        action: 'AGENT_DELETED',
+        targetType: 'agent',
+        targetId: existingProfile?.email || body.email || body.userId,
+        reason: body.reason || 'Deleted agent account from Admin Console',
+      });
+
+      return NextResponse.json({ ok: true, deletedUserId: body.userId });
+    }
+
     const { data: profile, error: fetchErr } = await admin
       .from('profiles')
       .select('id, email, role, wallet_balance')
