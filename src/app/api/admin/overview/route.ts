@@ -6,7 +6,6 @@ import { bsFetchWalletBalance, isBundleServerConfigured } from '@/lib/bundle-ser
 import { evaluateStockWalletBalance, getNotificationConfig } from '@/lib/notifications';
 import { getMergedCatalogBundles } from '@/lib/catalog';
 import { paystackFetchRecentXdgOrders } from '@/lib/paystack';
-import { syncProcessingOrdersWithBundleServer } from '@/lib/order-sync';
 
 export const dynamic = 'force-dynamic';
 
@@ -120,9 +119,6 @@ export async function GET(request: Request) {
   }
 
   orders.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-
-  // Sync any PROCESSING orders against Bundle Server so delivered orders update immediately
-  await syncProcessingOrdersWithBundleServer(orders, 20).catch(() => null);
 
   return NextResponse.json({
     orders,

@@ -478,6 +478,26 @@ export function AdminConsoleClient() {
       setPin(cleanPwd);
       setUnlocked(true);
       void syncLiveDelivery();
+      // Background non-blocking sync of PROCESSING / ON HOLD / REFUNDED orders with Bundle Server
+      void fetch('/api/admin/orders/sync', {
+        method: 'POST',
+        headers: { 'x-admin-pin': cleanPwd },
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((syncData) => {
+          if (syncData?.updated?.length > 0) {
+            const updates = new Map<string, string>(
+              syncData.updated.map((u: { reference: string; status: string }) => [u.reference, u.status])
+            );
+            setOrders((prev) =>
+              prev.map((o) => {
+                const nextStatus = updates.get(o.reference);
+                return nextStatus ? { ...o, status: nextStatus as DataOrder['status'] } : o;
+              })
+            );
+          }
+        })
+        .catch(() => null);
       return true;
     } catch {
       setAuthError('Could not connect to admin API.');
@@ -492,6 +512,17 @@ export function AdminConsoleClient() {
       const saved = window.sessionStorage.getItem('xdg_admin_session_pwd');
       if (saved && saved.trim()) {
         const cleanSaved = saved.trim();
+        const cachedRaw = window.sessionStorage.getItem('xdg_admin_cached_overview');
+        if (cachedRaw) {
+          const cached = JSON.parse(cachedRaw) as {
+            orders?: DataOrder[];
+            stockBalance?: number | null;
+            wholesaleCosts?: Record<string, number>;
+          };
+          if (Array.isArray(cached.orders)) setOrders(cached.orders);
+          if (typeof cached.stockBalance === 'number') setStockBalance(cached.stockBalance);
+          if (cached.wholesaleCosts) setWholesaleCosts(cached.wholesaleCosts);
+        }
         setPin(cleanSaved);
         setUnlocked(true);
         void loadConsoleData(cleanSaved, false);
@@ -502,6 +533,22 @@ export function AdminConsoleClient() {
       setCheckingSession(false);
     }
   }, [loadConsoleData]);
+
+  useEffect(() => {
+    if (!unlocked) return;
+    try {
+      window.sessionStorage.setItem(
+        'xdg_admin_cached_overview',
+        JSON.stringify({
+          orders: orders.slice(0, 100),
+          stockBalance,
+          wholesaleCosts,
+        })
+      );
+    } catch {
+      // ignore quota errors
+    }
+  }, [unlocked, orders, stockBalance, wholesaleCosts]);
 
   const filteredOrders = useMemo(() => {
     const q = orderSearch.trim().toLowerCase();

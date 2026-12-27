@@ -1,4 +1,4 @@
-﻿import type { DataOrder } from '@/lib/store';
+import type { DataOrder } from '@/lib/store';
 import { bsPollOrderStatus, isBundleServerConfigured } from '@/lib/bundle-server';
 import { createAdminClient, isSupabaseAdminConfigured } from '@/lib/supabase/server';
 

@@ -52,7 +52,8 @@ export async function POST(request: Request) {
             reference: order.reference,
           });
           if (!res.ok) {
-            order.status = res.status === 400 || res.status === 422 ? 'REFUNDED' : 'ON HOLD';
+            const msg = String(res.data?.message || res.data?.error || '').toLowerCase();
+            order.status = msg.includes('already') || msg.includes('duplicate') ? 'PROCESSING' : 'ON HOLD';
           } else {
             const remoteStatus = String(res.data?.data?.status || res.data?.status || '').toUpperCase();
             if (remoteStatus === 'DELIVERED' || remoteStatus === 'COMPLETED') {
@@ -67,7 +68,8 @@ export async function POST(request: Request) {
             reference: order.reference,
           });
           if (!res.ok) {
-            order.status = res.status === 400 || res.status === 422 ? 'REFUNDED' : 'ON HOLD';
+            const msg = String(res.data?.message || res.data?.error || '').toLowerCase();
+            order.status = msg.includes('already') || msg.includes('duplicate') ? 'PROCESSING' : 'ON HOLD';
           } else {
             const remoteStatus = String(res.data?.data?.status || res.data?.status || '').toUpperCase();
             if (remoteStatus === 'DELIVERED' || remoteStatus === 'COMPLETED') {
@@ -83,7 +85,29 @@ export async function POST(request: Request) {
     if (isSupabaseAdminConfigured()) {
       try {
         const admin = createAdminClient();
-        await admin.from('orders').insert({
+        if (bundle) {
+          await admin
+            .from('products')
+            .upsert(
+              {
+                id: bundle.id,
+                network: bundle.network,
+                network_label: bundle.networkLabel,
+                category: bundle.category,
+                volume_label: bundle.volumeLabel,
+                title: bundle.title,
+                validity: bundle.validity,
+                retail_price: bundle.retailPrice,
+                agent_price: bundle.agentPrice,
+                promo_price: bundle.promoPrice,
+                requires_smartcard: Boolean(bundle.requiresSmartcard),
+                is_active: true,
+              },
+              { onConflict: 'id', ignoreDuplicates: true }
+            )
+            .then(() => null, () => null);
+        }
+        const dispatchRow = {
           reference: order.reference,
           phone: order.phone,
           network: order.network,
@@ -100,7 +124,11 @@ export async function POST(request: Request) {
           portal_id: order.portalId,
           position: order.position,
           portal: 'Admin Manual Dispatch',
-        });
+        };
+        const { error: insErr } = await admin.from('orders').insert(dispatchRow);
+        if (insErr && insErr.code !== '23505') {
+          await admin.from('orders').insert({ ...dispatchRow, bundle_id: null });
+        }
       } catch (err) {
         console.error('Supabase manual dispatch insert warning:', err);
       }
