@@ -13,6 +13,7 @@ import { SiteHeader } from '@/components/SiteHeader';
 import { SiteFooter } from '@/components/SiteFooter';
 import { ChannelJoinBanner } from '@/components/ChannelJoinBanner';
 import { SplashScreen } from '@/components/SplashScreen';
+import { InstallAppPrompt } from '@/components/InstallAppPrompt';
 
 export const viewport: Viewport = {
   width: 'device-width',
@@ -56,6 +57,7 @@ export default function RootLayout({
         <main className="flex-1">{children}</main>
         <SiteFooter />
         <ChannelJoinBanner />
+        <InstallAppPrompt />
       </body>
     </html>
   );
