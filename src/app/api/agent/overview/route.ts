@@ -3,6 +3,7 @@ import { getRecentOrders } from '@/lib/store';
 import { createAdminClient, createClient, isSupabaseAdminConfigured, isSupabaseConfigured } from '@/lib/supabase/server';
 import { notifyWithdrawalEvent } from '@/lib/notifications';
 import { getMergedCatalogBundles } from '@/lib/catalog';
+import { syncProcessingOrdersWithBundleServer } from '@/lib/order-sync';
 
 export const dynamic = 'force-dynamic';
 
@@ -81,31 +82,41 @@ export async function GET() {
     }
   }
 
+  await syncProcessingOrdersWithBundleServer(orders, 15).catch(() => null);
+
   const liveBundles = await getMergedCatalogBundles();
   const agentCostById = new Map<string, number>();
   for (const b of liveBundles) {
     agentCostById.set(b.id, Number(b.agentPrice || 0));
   }
 
-  const activeOrders = orders.filter((o) => String(o.status).toUpperCase() !== 'REFUNDED');
-  const totalSales = activeOrders.reduce((sum, o) => sum + o.totalPaid, 0);
-  const netProfit = activeOrders.reduce((sum, o) => {
+  const getOrderProfit = (o: (typeof orders)[number]) => {
+    if (String(o.status).toUpperCase() === 'REFUNDED') return 0;
     const locked = recordedProfits.get(o.id);
     if (typeof locked === 'number' && Number.isFinite(locked)) {
-      return sum + Math.max(0, locked);
+      return Math.max(0, locked);
     }
     const cost = agentCostById.get(o.bundleId);
-    if (typeof cost !== 'number' || cost <= 0) return sum;
-    return sum + Math.max(0, o.unitPrice - cost);
-  }, 0);
+    if (typeof cost !== 'number' || cost <= 0) return 0;
+    return Math.max(0, o.unitPrice - cost);
+  };
+
+  const activeOrders = orders.filter((o) => String(o.status).toUpperCase() !== 'REFUNDED');
+  const totalSales = activeOrders.reduce((sum, o) => sum + o.totalPaid, 0);
+  const netProfit = activeOrders.reduce((sum, o) => sum + getOrderProfit(o), 0);
   const uniqueCustomers = new Set(activeOrders.map((o) => o.phone)).size;
+
+  const enrichedOrders = orders.map((o) => ({
+    ...o,
+    agentProfit: Number(getOrderProfit(o).toFixed(2)),
+  }));
 
   return NextResponse.json({
     totalSales,
     netProfit,
     minWithdrawal: 30,
     activeCustomers: uniqueCustomers,
-    orders,
+    orders: enrichedOrders,
   });
 }
 

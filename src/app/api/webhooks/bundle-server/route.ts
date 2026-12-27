@@ -17,7 +17,8 @@ export async function POST(request: Request) {
     }
 
     const payload = JSON.parse(rawBody || '{}');
-    const event = String(payload?.event || '');
+    const event = String(payload?.event || '').toLowerCase();
+    const rawDataStatus = String(payload?.data?.status || payload?.status || '').toLowerCase();
     const reference = String(payload?.data?.reference || payload?.reference || '').trim();
 
     if (!reference) {
@@ -25,9 +26,17 @@ export async function POST(request: Request) {
     }
 
     const mappedStatus =
-      event === 'order.delivered'
+      event === 'order.delivered' ||
+      event === 'order.completed' ||
+      event === 'order.success' ||
+      rawDataStatus === 'delivered' ||
+      rawDataStatus === 'completed' ||
+      rawDataStatus === 'success'
         ? 'DELIVERED'
-        : event === 'order.failed'
+        : event === 'order.failed' ||
+            event === 'order.refunded' ||
+            rawDataStatus === 'failed' ||
+            rawDataStatus === 'refunded'
           ? 'REFUNDED'
           : null;
 

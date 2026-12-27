@@ -198,6 +198,16 @@ export function AgentDashboardClient() {
   const [totalSales, setTotalSales] = useState(0);
   const [netProfit, setNetProfit] = useState(0);
   const [activeCustomers, setActiveCustomers] = useState(0);
+  const [agentOrders, setAgentOrders] = useState<
+    {
+      ref: string;
+      customer: string;
+      item: string;
+      amount: number;
+      profit: number;
+      status: string;
+    }[]
+  >([]);
   const [channelJoined, setChannelJoined] = useState<boolean>(true);
 
   useEffect(() => {
@@ -275,6 +285,18 @@ export function AgentDashboardClient() {
         if (typeof data.totalSales === 'number') setTotalSales(data.totalSales);
         if (typeof data.netProfit === 'number') setNetProfit(data.netProfit);
         if (typeof data.activeCustomers === 'number') setActiveCustomers(data.activeCustomers);
+        if (Array.isArray(data.orders)) {
+          setAgentOrders(
+            data.orders.map((o: Record<string, unknown>) => ({
+              ref: String(o.reference || ''),
+              customer: String(o.phone || ''),
+              item: String(o.bundleTitle || o.volumeLabel || 'Data Bundle'),
+              amount: Number(o.totalPaid || 0),
+              profit: Number(o.agentProfit || 0),
+              status: String(o.status || 'PROCESSING'),
+            }))
+          );
+        }
       })
       .catch(() => {
         // Keep zero fallback on error
@@ -812,14 +834,14 @@ export function AgentDashboardClient() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                      {SAMPLE_TRANSACTIONS.length === 0 ? (
+                      {agentOrders.length === 0 ? (
                         <tr>
                           <td colSpan={5} className="py-6 text-center text-xs text-slate-400">
                             No store orders yet. Share your store link or place an order to get started.
                           </td>
                         </tr>
                       ) : (
-                        SAMPLE_TRANSACTIONS.map((tx) => (
+                        agentOrders.slice(0, 8).map((tx) => (
                           <tr key={tx.ref}>
                             <td className="py-2.5 pr-3 font-mono font-semibold slashed-zero">{tx.ref}</td>
                             <td className="py-2.5 pr-3 slashed-zero">{tx.customer}</td>
@@ -829,7 +851,9 @@ export function AgentDashboardClient() {
                               <span
                                 className={`px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap ${tx.status === 'DELIVERED'
                                   ? 'bg-[#16A34A]/10 text-[#16A34A]'
-                                  : 'bg-amber-500/10 text-amber-700'
+                                  : tx.status === 'REFUNDED'
+                                    ? 'bg-rose-500/10 text-rose-600'
+                                    : 'bg-amber-500/10 text-amber-700'
                                   }`}
                               >
                                 {tx.status}
@@ -1323,30 +1347,42 @@ export function AgentDashboardClient() {
 
           {activeSection === 'transactions' && (
             <div className="rounded-[24px] bg-white border border-slate-200/80 p-6 space-y-4 animate-tab-enter">
-              <h2 className="text-lg font-extrabold text-[#071B3A]">Transactions Ledger</h2>
+              <h2 className="text-lg font-extrabold text-[#071B3A]">Orders Ledger</h2>
               {/* Mobile Stacked Transactions */}
               <div className="sm:hidden space-y-2.5">
-                {SAMPLE_TRANSACTIONS.map((tx) => (
-                  <div
-                    key={tx.ref}
-                    className="rounded-2xl bg-[#F3F6FA] border border-slate-200/80 p-3.5 space-y-1.5 text-xs"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono font-bold text-[#071B3A] slashed-zero">{tx.ref}</span>
-                      <span className="px-2 py-0.5 rounded-full bg-[#16A34A]/10 text-[#16A34A] text-[10px] font-bold">
-                        {tx.status}
-                      </span>
+                {agentOrders.length === 0 ? (
+                  <p className="py-6 text-center text-xs text-slate-400">No orders yet.</p>
+                ) : (
+                  agentOrders.map((tx) => (
+                    <div
+                      key={tx.ref}
+                      className="rounded-2xl bg-[#F3F6FA] border border-slate-200/80 p-3.5 space-y-1.5 text-xs"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono font-bold text-[#071B3A] slashed-zero">{tx.ref}</span>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                            tx.status === 'DELIVERED'
+                              ? 'bg-[#16A34A]/10 text-[#16A34A]'
+                              : tx.status === 'REFUNDED'
+                                ? 'bg-rose-500/10 text-rose-600'
+                                : 'bg-amber-500/10 text-amber-700'
+                          }`}
+                        >
+                          {tx.status}
+                        </span>
+                      </div>
+                      <p className="font-semibold text-[#071B3A]">{tx.item}</p>
+                      <div className="flex items-center justify-between text-[11px] text-slate-500 slashed-zero">
+                        <span>{tx.customer}</span>
+                        <span>
+                          <strong className="text-[#071B3A]">{formatGHS(tx.amount)}</strong> &bull;{' '}
+                          <strong className="text-[#16A34A]">+{formatGHS(tx.profit)}</strong>
+                        </span>
+                      </div>
                     </div>
-                    <p className="font-semibold text-[#071B3A]">{tx.item}</p>
-                    <div className="flex items-center justify-between text-[11px] text-slate-500 slashed-zero">
-                      <span>{tx.customer}</span>
-                      <span>
-                        <strong className="text-[#071B3A]">{formatGHS(tx.amount)}</strong> &bull;{' '}
-                        <strong className="text-[#16A34A]">+{formatGHS(tx.profit)}</strong>
-                      </span>
-                    </div>
-                  </div>
-                ))}
+                  ))
+                )}
               </div>
 
               <div className="hidden sm:block overflow-x-auto -mx-2 px-2">
@@ -1362,20 +1398,36 @@ export function AgentDashboardClient() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {SAMPLE_TRANSACTIONS.map((tx) => (
-                      <tr key={tx.ref}>
-                        <td className="py-2.5 pr-3 font-mono font-semibold slashed-zero">{tx.ref}</td>
-                        <td className="py-2.5 pr-3 slashed-zero">{tx.customer}</td>
-                        <td className="py-2.5 pr-3">{tx.item}</td>
-                        <td className="py-2.5 pr-3 font-bold slashed-zero">{formatGHS(tx.amount)}</td>
-                        <td className="py-2.5 pr-3 font-bold text-[#16A34A] slashed-zero">+{formatGHS(tx.profit)}</td>
-                        <td className="py-2.5">
-                          <span className="px-2 py-0.5 rounded-full bg-[#16A34A]/10 text-[#16A34A] text-[10px] font-bold">
-                            {tx.status}
-                          </span>
+                    {agentOrders.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="py-6 text-center text-xs text-slate-400">
+                          No orders yet.
                         </td>
                       </tr>
-                    ))}
+                    ) : (
+                      agentOrders.map((tx) => (
+                        <tr key={tx.ref}>
+                          <td className="py-2.5 pr-3 font-mono font-semibold slashed-zero">{tx.ref}</td>
+                          <td className="py-2.5 pr-3 slashed-zero">{tx.customer}</td>
+                          <td className="py-2.5 pr-3">{tx.item}</td>
+                          <td className="py-2.5 pr-3 font-bold slashed-zero">{formatGHS(tx.amount)}</td>
+                          <td className="py-2.5 pr-3 font-bold text-[#16A34A] slashed-zero">+{formatGHS(tx.profit)}</td>
+                          <td className="py-2.5">
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                tx.status === 'DELIVERED'
+                                  ? 'bg-[#16A34A]/10 text-[#16A34A]'
+                                  : tx.status === 'REFUNDED'
+                                    ? 'bg-rose-500/10 text-rose-600'
+                                    : 'bg-amber-500/10 text-amber-700'
+                              }`}
+                            >
+                              {tx.status}
+                            </span>
+                          </td>
+                        </tr>
+                      ))
+                    )}
                   </tbody>
                 </table>
               </div>

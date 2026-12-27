@@ -6,6 +6,7 @@ import { bsFetchWalletBalance, isBundleServerConfigured } from '@/lib/bundle-ser
 import { evaluateStockWalletBalance, getNotificationConfig } from '@/lib/notifications';
 import { getMergedCatalogBundles } from '@/lib/catalog';
 import { paystackFetchRecentXdgOrders } from '@/lib/paystack';
+import { syncProcessingOrdersWithBundleServer } from '@/lib/order-sync';
 
 export const dynamic = 'force-dynamic';
 
@@ -47,20 +48,6 @@ export async function GET(request: Request) {
     }
   }
 
-  // Recover paid-but-unrecorded orders straight from Paystack (shown as ON HOLD until dispatched)
-  try {
-    const psOrders = await paystackFetchRecentXdgOrders(40);
-    const known = new Set(orders.map((o) => o.reference.toUpperCase()));
-    const missing = psOrders.filter((o) => !known.has(o.reference.toUpperCase()));
-    if (missing.length > 0) {
-      orders = [...orders, ...missing].sort(
-        (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-      );
-    }
-  } catch {
-    // non-blocking
-  }
-
   const [notificationState, catalogBundles] = await Promise.all([
     getNotificationConfig(),
     getMergedCatalogBundles({ includeInactive: true }),
@@ -71,10 +58,10 @@ export async function GET(request: Request) {
       const admin = createAdminClient();
       const [ordersRes, profilesRes, productsRes, withdrawalsRes, promosRes, auditRes, webhooksRes, settingsRes, notifLogsRes] =
         await Promise.all([
-          admin.from('orders').select('*').order('created_at', { ascending: false }).limit(100),
-          admin.from('profiles').select('id, email, full_name, phone, role, wallet_balance, created_at').order('created_at', { ascending: false }).limit(100),
+          admin.from('orders').select('*').order('created_at', { ascending: false }).limit(500),
+          admin.from('profiles').select('id, email, full_name, phone, role, wallet_balance, created_at').order('created_at', { ascending: false }).limit(200),
           admin.from('products').select('*').order('sort_order', { ascending: true }),
-          admin.from('withdrawals').select('*').order('created_at', { ascending: false }).limit(50),
+          admin.from('withdrawals').select('*').order('created_at', { ascending: false }).limit(100),
           admin.from('promo_codes').select('*').order('created_at', { ascending: false }).limit(50),
           admin.from('admin_audit_logs').select('*').order('created_at', { ascending: false }).limit(100),
           admin.from('webhook_logs').select('*').order('created_at', { ascending: false }).limit(50),
@@ -83,7 +70,7 @@ export async function GET(request: Request) {
         ]);
 
       if (ordersRes.data) {
-        orders = ordersRes.data.map((row) => ({
+        const dbOrders = ordersRes.data.map((row) => ({
           id: String(row.id),
           reference: String(row.reference),
           phone: String(row.phone),
@@ -91,11 +78,11 @@ export async function GET(request: Request) {
           bundleId: String(row.bundle_id || ''),
           bundleTitle: String(row.bundle_title || ''),
           volumeLabel: String(row.volume_label || ''),
-          tier: row.tier === 'agent' ? 'agent' : 'retail',
+          tier: row.tier === 'agent' ? ('agent' as const) : ('retail' as const),
           unitPrice: Number(row.unit_price || 0),
           gatewayFee: Number(row.gateway_fee || 0),
           totalPaid: Number(row.total_paid || 0),
-          method: row.method === 'wallet' ? 'wallet' : 'momo',
+          method: row.method === 'wallet' ? ('wallet' as const) : ('momo' as const),
           status: row.status,
           batchId: String(row.batch_id || ''),
           portalId: String(row.portal_id || ''),
@@ -103,6 +90,9 @@ export async function GET(request: Request) {
           portal: String(row.portal || 'Bundle Server'),
           createdAt: String(row.created_at),
         }));
+        const dbRefs = new Set(dbOrders.map((o) => o.reference.toUpperCase()));
+        const memMissing = orders.filter((o) => !dbRefs.has(o.reference.toUpperCase()));
+        orders = [...dbOrders, ...memMissing];
       }
       if (profilesRes.data) profiles = profilesRes.data;
       if (productsRes.data) products = productsRes.data;
@@ -116,6 +106,23 @@ export async function GET(request: Request) {
       console.error('Admin overview query warning:', err);
     }
   }
+
+  // Merge paid-but-unrecorded Paystack orders AFTER Supabase fetch so they are never overwritten
+  try {
+    const psOrders = await paystackFetchRecentXdgOrders(60);
+    const known = new Set(orders.map((o) => o.reference.toUpperCase()));
+    const missing = psOrders.filter((o) => !known.has(o.reference.toUpperCase()));
+    if (missing.length > 0) {
+      orders = [...orders, ...missing];
+    }
+  } catch {
+    // non-blocking
+  }
+
+  orders.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
+  // Sync any PROCESSING orders against Bundle Server so delivered orders update immediately
+  await syncProcessingOrdersWithBundleServer(orders, 20).catch(() => null);
 
   return NextResponse.json({
     orders,
