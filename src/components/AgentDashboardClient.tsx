@@ -118,15 +118,7 @@ export function AgentDashboardClient() {
   const [promoCodeInput, setPromoCodeInput] = useState('XPRESS5');
   const [promoDiscountInput, setPromoDiscountInput] = useState('5');
   const [promoCodes, setPromoCodes] = useState<{ code: string; discount: string; uses: number }[]>([]);
-  const [customPrices, setCustomPrices] = useState<Record<string, number>>(() => {
-    if (typeof window === 'undefined') return {};
-    try {
-      const raw = window.localStorage.getItem('xdg_agent_custom_prices');
-      return raw ? (JSON.parse(raw) as Record<string, number>) : {};
-    } catch {
-      return {};
-    }
-  });
+  const [customPrices, setCustomPrices] = useState<Record<string, number>>({});
   const [priceDrafts, setPriceDrafts] = useState<Record<string, string>>({});
   const [pricingNetwork, setPricingNetwork] = useState<'ALL' | 'YELLO' | 'TELECEL' | 'AIRTELTIGO'>('ALL');
   const [pricesSavedNotice, setPricesSavedNotice] = useState(false);
@@ -206,17 +198,20 @@ export function AgentDashboardClient() {
   const [totalSales, setTotalSales] = useState(0);
   const [netProfit, setNetProfit] = useState(0);
   const [activeCustomers, setActiveCustomers] = useState(0);
-  const [channelJoined, setChannelJoined] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
-    try {
-      return window.localStorage.getItem('xdg_channel_joined') === '1';
-    } catch {
-      return false;
-    }
-  });
+  const [channelJoined, setChannelJoined] = useState<boolean>(true);
 
   useEffect(() => {
     let active = true;
+    try {
+      const rawPrices = window.localStorage.getItem('xdg_agent_custom_prices');
+      if (rawPrices) {
+        const parsed = JSON.parse(rawPrices) as Record<string, number>;
+        if (parsed && typeof parsed === 'object') setCustomPrices(parsed);
+      }
+      setChannelJoined(window.localStorage.getItem('xdg_channel_joined') === '1');
+    } catch {
+      // ignore
+    }
     fetch('/api/pricing', { cache: 'no-store' })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
