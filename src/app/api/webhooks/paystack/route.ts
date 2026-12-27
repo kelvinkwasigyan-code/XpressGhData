@@ -53,6 +53,7 @@ export async function POST(request: Request) {
 
     if (event === 'charge.success' && reference) {
       const meta = (tx?.metadata && typeof tx.metadata === 'object' ? tx.metadata : {}) as {
+        purpose?: string;
         customerName?: string;
         phone?: string;
         bundleId?: string;
@@ -63,7 +64,31 @@ export async function POST(request: Request) {
         customUnitPrice?: number | string;
       };
 
-      if (meta.phone && meta.bundleId) {
+      if (meta.purpose === 'agent_activation' && meta.agentId && Number(tx?.amount || 0) >= 5000 && isSupabaseAdminConfigured()) {
+        const admin = createAdminClient();
+        const nowIso = new Date().toISOString();
+        await admin
+          .from('agent_stores')
+          .update({
+            is_activated: true,
+            activation_reference: reference,
+            activated_at: nowIso,
+            updated_at: nowIso,
+          })
+          .eq('agent_id', meta.agentId)
+          .then(() => null, () => null);
+        const { data: u } = await admin.auth.admin.getUserById(meta.agentId).catch(() => ({ data: null }));
+        await admin.auth.admin
+          .updateUserById(meta.agentId, {
+            user_metadata: {
+              ...(u?.user?.user_metadata || {}),
+              agent_activated: true,
+              activation_reference: reference,
+              activated_at: nowIso,
+            },
+          })
+          .catch(() => null);
+      } else if (meta.phone && meta.bundleId) {
         const parsedCustomPrice = Number(meta.customUnitPrice);
         await fulfillStoreOrder({
           customerName: String(meta.customerName || '').trim() || undefined,
