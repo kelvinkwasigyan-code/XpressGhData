@@ -160,23 +160,52 @@ export function AgentAuthClient() {
           // ignore localStorage quota errors for large logos
         }
 
+        const userMetadata = {
+          full_name: fullName.trim(),
+          phone: supportWhatsapp.trim(),
+          store_name: storeName.trim(),
+          store_slug: previewSlug,
+          store_description: storeProfile.storeDescription,
+          daily_orders_target: dailyOrdersTarget,
+          support_whatsapp: supportWhatsapp.trim(),
+          momo_payout: payoutNumber,
+          region,
+          role: 'agent',
+          agent_activated: true,
+        };
+
+        // 1. Try branded Resend verification email with https://xpressdatagh.com/auth/callback
+        const regRes = await fetch('/api/agent/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: email.trim(),
+            password,
+            metadata: userMetadata,
+          }),
+        });
+        const regData = await regRes.json().catch(() => ({}));
+
+        if (regRes.ok && regData?.ok) {
+          setSuccess('Verification link sent to your email! Click it to verify and open your Agent Store.');
+          return;
+        }
+        if (!regData?.fallbackToSupabase && regData?.error) {
+          setError(regData.error);
+          return;
+        }
+
+        // 2. Fallback to Supabase Auth email with explicit production emailRedirectTo
+        const siteOrigin = window.location.origin.includes('localhost')
+          ? 'https://xpressdatagh.com'
+          : window.location.origin;
+
         const { data: signUpData, error: signUpErr } = await supabase.auth.signUp({
           email: email.trim(),
           password,
           options: {
-            data: {
-              full_name: fullName.trim(),
-              phone: supportWhatsapp.trim(),
-              store_name: storeName.trim(),
-              store_slug: previewSlug,
-              store_description: storeProfile.storeDescription,
-              daily_orders_target: dailyOrdersTarget,
-              support_whatsapp: supportWhatsapp.trim(),
-              momo_payout: payoutNumber,
-              region,
-              role: 'agent',
-              agent_activated: true,
-            },
+            emailRedirectTo: `${siteOrigin}/auth/callback?next=/agent/dashboard`,
+            data: userMetadata,
           },
         });
         if (signUpErr) {
