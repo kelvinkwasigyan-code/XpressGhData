@@ -115,12 +115,14 @@ export async function GET() {
     totalSales,
     netProfit,
     minWithdrawal: 30,
+    withdrawalFeePercent: 2,
     activeCustomers: uniqueCustomers,
     orders: enrichedOrders,
   });
 }
 
 const MIN_WITHDRAWAL_GHS = 30;
+const WITHDRAWAL_FEE_RATE = 0.02;
 
 export async function POST(request: Request) {
   const body = await request.json().catch(() => ({}));
@@ -135,6 +137,8 @@ export async function POST(request: Request) {
       { status: 400 }
     );
   }
+  const withdrawalFee = Number((amount * WITHDRAWAL_FEE_RATE).toFixed(2));
+  const netPayout = Number((amount - withdrawalFee).toFixed(2));
   const reference = `WD-${Date.now().toString().slice(-6)}`;
   let agentEmail: string | null = String(body?.email || '').trim() || null;
   let agentId: string | null = null;
@@ -159,7 +163,7 @@ export async function POST(request: Request) {
         agent_id: agentId,
         agent_email: agentEmail,
         momo_number: phone,
-        amount,
+        amount: netPayout,
         status: 'PENDING',
         transfer_reference: reference,
       });
@@ -171,7 +175,7 @@ export async function POST(request: Request) {
   await notifyWithdrawalEvent({
     action: 'REQUESTED',
     momoNumber: phone,
-    amount,
+    amount: netPayout,
     agentEmail,
     reference,
   });
@@ -179,6 +183,9 @@ export async function POST(request: Request) {
   return NextResponse.json({
     success: true,
     reference,
-    message: `Withdrawal ${reference} for GHS ${amount.toFixed(2)} to ${phone} submitted.`,
+    requestedAmount: amount,
+    fee: withdrawalFee,
+    netPayout,
+    message: `Withdrawal ${reference} submitted. Requested: GHS ${amount.toFixed(2)} • 2% Fee: GHS ${withdrawalFee.toFixed(2)} • Net MoMo Payout: GHS ${netPayout.toFixed(2)} to ${phone}.`,
   });
 }

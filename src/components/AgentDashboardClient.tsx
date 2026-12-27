@@ -176,9 +176,6 @@ export function AgentDashboardClient() {
   const [storeSaveNotice, setStoreSaveNotice] = useState<string | null>(null);
   const [storeSaveError, setStoreSaveError] = useState<string | null>(null);
   const [priceSaveError, setPriceSaveError] = useState<string | null>(null);
-  const [activationStatus, setActivationStatus] = useState<'checking' | 'activated' | 'unpaid'>('checking');
-  const [activatingPay, setActivatingPay] = useState(false);
-  const [activationError, setActivationError] = useState<string | null>(null);
   const cleanSlug = useMemo(() => {
     const source = slugInput.trim() || savedSlug || storeName || agentName;
     const clean = source
@@ -226,29 +223,6 @@ export function AgentDashboardClient() {
       })
       .catch(() => {
         // Keep initial fallback wallet balance
-      });
-
-    const urlParams = new URLSearchParams(window.location.search);
-    const payRef = urlParams.get('reference') || urlParams.get('trxref') || '';
-    const actUrl = payRef
-      ? `/api/agent/activation?reference=${encodeURIComponent(payRef)}`
-      : '/api/agent/activation';
-
-    fetch(actUrl, { cache: 'no-store' })
-      .then((res) => (res.ok ? res.json() : { activated: false }))
-      .then((data) => {
-        if (!active) return;
-        if (data?.activated) {
-          setActivationStatus('activated');
-          if (payRef) {
-            window.history.replaceState({}, '', '/agent/dashboard');
-          }
-        } else {
-          setActivationStatus('unpaid');
-        }
-      })
-      .catch(() => {
-        if (active) setActivationStatus('unpaid');
       });
 
     fetch('/api/agent/store', { cache: 'no-store' })
@@ -414,97 +388,6 @@ export function AgentDashboardClient() {
       </div>
     );
   }
-  async function startActivationPayment() {
-    setActivationError(null);
-    setActivatingPay(true);
-    try {
-      const res = await fetch('/api/agent/activation', { method: 'POST' });
-      const data = await res.json().catch(() => ({}));
-      if (res.ok && data?.authorizationUrl) {
-        window.location.href = data.authorizationUrl;
-        return;
-      }
-      setActivationError(data?.error || 'Could not start GHS 50.00 activation payment.');
-    } catch {
-      setActivationError('Network error starting Paystack checkout.');
-    } finally {
-      setActivatingPay(false);
-    }
-  }
-
-  if (activationStatus === 'checking') {
-    return (
-      <div className="min-h-svh bg-[#F3F6FA] text-[#071B3A] flex items-center justify-center p-4">
-        <div className="rounded-[24px] bg-white border border-slate-200/80 px-6 py-5 shadow-sm text-sm font-bold text-[#071B3A]">
-          Verifying your agent account...
-        </div>
-      </div>
-    );
-  }
-
-  if (activationStatus === 'unpaid') {
-    return (
-      <div className="min-h-svh bg-[linear-gradient(180deg,#EAF4FF_0%,#F3F6FA_45%,#F3F6FA_100%)] text-[#071B3A] flex items-center justify-center p-4">
-        <div className="max-w-md w-full rounded-[28px] bg-white border border-slate-200/80 shadow-[0_24px_64px_rgba(7,27,58,0.12)] p-6 sm:p-8 space-y-5">
-          <div className="flex items-center justify-between gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-[#1677FF]/10 text-[#1677FF] flex items-center justify-center">
-              <Store className="w-5 h-5" />
-            </div>
-            <span className="px-3 py-1 rounded-full bg-amber-500/15 text-amber-800 text-xs font-extrabold">
-              Activation Required
-            </span>
-          </div>
-
-          <div className="space-y-1.5">
-            <h1 className="text-xl sm:text-2xl font-extrabold text-[#071B3A]">
-              Activate Your Agent Account
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-              Pay a one-time <strong>GHS 50.00</strong> activation fee to unlock your agent portal and custom store website.
-            </p>
-          </div>
-
-          <div className="rounded-2xl bg-[#F3F6FA] border border-slate-200/80 p-4 space-y-2 text-xs text-[#071B3A]">
-            <p className="font-bold flex items-center gap-2">
-              <Check className="w-4 h-4 text-[#16A34A] shrink-0" />
-              Your own store link ({cleanSlug}.{BRAND_INFO.domain.toLowerCase()})
-            </p>
-            <p className="font-bold flex items-center gap-2">
-              <Check className="w-4 h-4 text-[#16A34A] shrink-0" />
-              Wholesale agent rates &amp; custom selling prices
-            </p>
-            <p className="font-bold flex items-center gap-2">
-              <Check className="w-4 h-4 text-[#16A34A] shrink-0" />
-              Live profit tracking &amp; MoMo withdrawals (min GHS 30)
-            </p>
-          </div>
-
-          {activationError && (
-            <p className="text-xs font-semibold text-rose-600">{activationError}</p>
-          )}
-
-          <div className="space-y-2.5">
-            <button
-              type="button"
-              disabled={activatingPay}
-              onClick={() => void startActivationPayment()}
-              className="w-full py-3.5 px-5 rounded-full bg-[#071B3A] hover:bg-[#145DA0] disabled:opacity-60 text-white text-sm font-bold whitespace-nowrap shadow-md shadow-[#071B3A]/20 transition-all"
-            >
-              {activatingPay ? 'Redirecting to Paystack...' : 'Pay GHS 50.00 to Activate'}
-            </button>
-            <button
-              type="button"
-              onClick={() => void handleSignOut()}
-              className="w-full py-2.5 px-4 rounded-full border border-slate-200 text-xs font-bold text-slate-600 hover:text-rose-600 hover:border-rose-200 whitespace-nowrap transition-colors"
-            >
-              Sign Out
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="min-h-svh bg-[linear-gradient(180deg,#EAF4FF_0%,#F3F6FA_45%,#F3F6FA_100%)] text-[#071B3A] overflow-x-hidden">
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-xl border-b border-slate-200/80">
@@ -1436,7 +1319,7 @@ export function AgentDashboardClient() {
                   Available profit balance: <strong>{formatGHS(netProfit)}</strong>
                 </p>
                 <p className="text-[11px] sm:text-xs text-slate-500 font-medium slashed-zero">
-                  Minimum withdrawal: <strong>GHS 30.00</strong> • Requests notify admin for manual MoMo payout.
+                  Minimum withdrawal: <strong>GHS 30.00</strong> &bull; <strong>2% withdrawal fee</strong> applies.
                 </p>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1463,6 +1346,22 @@ export function AgentDashboardClient() {
                   className="px-4 py-2.5 rounded-xl bg-[#F3F6FA] border border-slate-200 text-sm slashed-zero"
                 />
               </div>
+              {(() => {
+                const reqAmt = Number(withdrawAmount || 0);
+                if (!Number.isFinite(reqAmt) || reqAmt <= 0) return null;
+                const feeAmt = Number((reqAmt * 0.02).toFixed(2));
+                const netAmt = Number((reqAmt - feeAmt).toFixed(2));
+                return (
+                  <div className="rounded-xl bg-[#F3F6FA] border border-slate-200/80 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs slashed-zero">
+                    <span className="text-slate-600">
+                      2% Fee: <strong className="text-[#071B3A]">{formatGHS(feeAmt)}</strong>
+                    </span>
+                    <span className="font-bold text-[#16A34A]">
+                      Net MoMo Payout: {formatGHS(netAmt)}
+                    </span>
+                  </div>
+                );
+              })()}
               {withdrawError && <p className="text-xs font-semibold text-red-600">{withdrawError}</p>}
               {withdrawNotice && <p className="text-xs font-semibold text-[#16A34A]">{withdrawNotice}</p>}
               <button

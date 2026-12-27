@@ -175,7 +175,7 @@ export function AgentAuthClient() {
               momo_payout: payoutNumber,
               region,
               role: 'agent',
-              agent_activated: false,
+              agent_activated: true,
             },
           },
         });
@@ -184,18 +184,10 @@ export function AgentAuthClient() {
           return;
         }
         if (signUpData?.session) {
-          const actRes = await fetch('/api/agent/activation', { method: 'POST' });
-          const actData = await actRes.json().catch(() => ({}));
-          if (actRes.ok && actData?.authorizationUrl) {
-            window.location.href = actData.authorizationUrl;
-            return;
-          }
           router.push('/agent/dashboard');
           return;
         }
-        setSuccess(
-          'Account created! Confirm your email, then sign in to pay the one-time GHS 50.00 activation fee.'
-        );
+        setSuccess('Agent store created! Check your email to confirm, then sign in.');
       }
     } catch {
       setError('Could not connect to authentication service. Check your Supabase keys in .env.local.');
@@ -504,17 +496,6 @@ export function AgentAuthClient() {
             </div>
           )}
 
-          {mode === 'register' && (
-            <div className="rounded-2xl bg-[#1677FF]/[0.07] border border-[#1677FF]/25 px-4 py-3 text-xs text-[#071B3A] space-y-1">
-              <p className="font-extrabold text-[#145DA0]">
-                One-Time Activation Fee: GHS 50.00
-              </p>
-              <p className="text-slate-600 leading-relaxed">
-                Unlocks your custom agent sub-website, wholesale bundle rates, profit tracking, and MoMo payouts.
-              </p>
-            </div>
-          )}
-
           <button
             type="submit"
             disabled={submitting}
@@ -523,11 +504,11 @@ export function AgentAuthClient() {
             {submitting ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                {mode === 'login' ? 'Signing In...' : 'Creating & Redirecting...'}
+                {mode === 'login' ? 'Signing In...' : 'Creating...'}
               </>
             ) : (
               <>
-                {mode === 'login' ? 'Continue' : 'Register & Pay GHS 50.00'}
+                {mode === 'login' ? 'Continue' : 'Create Account'}
                 <ArrowRight className="w-4 h-4" />
               </>
             )}

@@ -80,7 +80,6 @@ export async function GET() {
       candidateSlug = `${candidateSlug.slice(0, 40)}-${user.id.slice(0, 6)}`;
     }
 
-    const isMetaActivated = meta.agent_activated === true;
     const { data: created } = await admin
       .from('agent_stores')
       .upsert(
@@ -93,7 +92,7 @@ export async function GET() {
           support_whatsapp: meta.support_whatsapp ? String(meta.support_whatsapp).trim().slice(0, 20) : null,
           custom_prices: {},
           is_active: true,
-          is_activated: isMetaActivated,
+          is_activated: true,
         },
         { onConflict: 'agent_id' }
       )
