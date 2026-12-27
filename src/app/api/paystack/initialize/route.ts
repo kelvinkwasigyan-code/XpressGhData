@@ -11,9 +11,14 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json().catch(() => ({}));
-    const email = String(body?.email || 'customer@xpressdatagh.com').trim();
-    const amountGhs = Number(body?.amountGhs || 0);
     const reference = String(body?.reference || `XDG-${Date.now()}`).trim();
+    const rawEmail = String(body?.email || '').trim().toLowerCase();
+    const metaPhone = String(body?.metadata?.phone || '').replace(/[^0-9]/g, '');
+    const email =
+      rawEmail && rawEmail !== 'customer@xpressdatagh.com' && rawEmail.includes('@')
+        ? rawEmail
+        : `${metaPhone || reference.toLowerCase()}@customers.xpressdatagh.com`;
+    const amountGhs = Number(body?.amountGhs || 0);
     const callbackUrl = body?.callbackUrl ? String(body.callbackUrl) : undefined;
 
     if (!Number.isFinite(amountGhs) || amountGhs <= 0) {

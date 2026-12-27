@@ -189,11 +189,12 @@ export function OrderDropUpSheet({
         const callbackBase = agentStore
           ? window.location.href.split('?')[0]
           : `${window.location.origin}/store`;
+        const safeEmailSlug = normalized.replace(/[^0-9]/g, '') || clientRef.toLowerCase();
         const initRes = await fetch('/api/paystack/initialize', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            email: 'customer@xpressdatagh.com',
+            email: `${safeEmailSlug}@customers.xpressdatagh.com`,
             amountGhs: payableAmount,
             reference: clientRef,
             callbackUrl: callbackBase,
@@ -202,6 +203,10 @@ export function OrderDropUpSheet({
               phone: normalized,
               bundleId: bundle.id,
               tier: effectiveTier,
+              custom_fields: [
+                { display_name: 'Customer Name', variable_name: 'customer_name', value: trimmedName },
+                { display_name: 'Recipient Phone', variable_name: 'recipient_phone', value: normalized },
+              ],
               ...(agentStore
                 ? {
                     agentId: agentStore.agentId,
