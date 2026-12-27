@@ -23,6 +23,7 @@ import {
   type NetworkId,
 } from '@/lib/store';
 import { downloadOrderReceipt } from '@/components/TrackOrderModal';
+import { useLockBodyScroll } from '@/lib/useLockBodyScroll';
 
 interface VerifyResult {
   eligible: boolean;
@@ -107,6 +108,7 @@ export function OrderDropUpSheet({
   onWalletUpdate,
   onTrackOrder,
 }: OrderDropUpSheetProps) {
+  useLockBodyScroll(Boolean(bundle));
   const [customerName, setCustomerName] = useState<string>(() => getStoredCustomerName());
   const [isReturningBuyer] = useState<boolean>(() => Boolean(getStoredCustomerName()));
   const [phone, setPhone] = useState('');

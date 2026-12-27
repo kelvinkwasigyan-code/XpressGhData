@@ -25,6 +25,7 @@ import {
 import { TrackOrderModal } from '@/components/TrackOrderModal';
 import { OrderDropUpSheet, type AgentStoreContext } from '@/components/OrderDropUpSheet';
 import { LiveDeliveryTracker } from '@/components/LiveDeliveryTracker';
+import { useLockBodyScroll } from '@/lib/useLockBodyScroll';
 
 type DataNetwork = 'YELLO' | 'TELECEL' | 'AIRTELTIGO';
 type StoreTab = 'DATA' | 'DIGITAL';
@@ -174,6 +175,7 @@ export function BuyPageClient({
     phone: string;
     amount: string;
   } | null>(null);
+  useLockBodyScroll(Boolean(paymentSuccessOrder));
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);

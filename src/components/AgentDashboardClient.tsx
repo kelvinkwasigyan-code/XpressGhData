@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import { BUNDLES, BRAND_INFO, formatGHS } from '@/lib/store';
 import { createClient } from '@/lib/supabase/client';
+import { useLockBodyScroll } from '@/lib/useLockBodyScroll';
 
 type NavSectionId =
   | 'dashboard'
@@ -95,14 +96,7 @@ export function AgentDashboardClient() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [catalogBundles, setCatalogBundles] = useState(BUNDLES);
 
-  useEffect(() => {
-    if (!mobileNavOpen) return;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = prev;
-    };
-  }, [mobileNavOpen]);
+  useLockBodyScroll(mobileNavOpen);
   const [agentName, setAgentName] = useState('Agent Partner');
   const [agentEmail, setAgentEmail] = useState('agent@xpressdatagh.com');
   const [storeName, setStoreName] = useState('My Data Store');

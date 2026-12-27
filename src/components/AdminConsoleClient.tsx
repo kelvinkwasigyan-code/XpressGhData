@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
+import { useLockBodyScroll } from '@/lib/useLockBodyScroll';
 import {
   LayoutDashboard,
   ShoppingBag,
@@ -88,14 +89,7 @@ export function AdminConsoleClient() {
   const [dispatchReason, setDispatchReason] = useState('');
   const [dispatching, setDispatching] = useState(false);
 
-  useEffect(() => {
-    if (!drawerOpen && !dispatchModalOpen) return;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = prev;
-    };
-  }, [drawerOpen, dispatchModalOpen]);
+  useLockBodyScroll(drawerOpen || dispatchModalOpen || Boolean(metricDetailModal));
   const [orders, setOrders] = useState<DataOrder[]>([]);
   const [stockBalance, setStockBalance] = useState<number>(0);
   const [orderSearch, setOrderSearch] = useState('');

@@ -9,6 +9,7 @@ export function SplashScreen() {
   const pathname = usePathname();
   const isAdminRoute = Boolean(pathname?.toLowerCase().startsWith('/dagodzoisxpressdataghadmin'));
   const isAgentStorePath = Boolean(pathname?.startsWith('/s/'));
+  const isAgentPortalPath = Boolean(pathname?.startsWith('/agent'));
   const [isAgentSubdomain, setIsAgentSubdomain] = useState(false);
   const [fading, setFading] = useState(false);
   const [gone, setGone] = useState(false);
@@ -27,7 +28,7 @@ export function SplashScreen() {
     };
   }, []);
 
-  if (gone || isAgentStorePath || isAgentSubdomain) return null;
+  if (gone || isAgentStorePath || isAgentPortalPath || isAgentSubdomain) return null;
 
   if (isAdminRoute) {
     return (

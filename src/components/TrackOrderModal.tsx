@@ -14,6 +14,7 @@ import {
   Download,
 } from 'lucide-react';
 import { formatGHS, generateReceiptHtml, type DataOrder } from '@/lib/store';
+import { useLockBodyScroll } from '@/lib/useLockBodyScroll';
 
 interface TrackOrderModalProps {
   open: boolean;
@@ -42,6 +43,7 @@ export function downloadOrderReceipt(order: DataOrder) {
 }
 
 export function TrackOrderModal({ open, onClose, initialReference = '' }: TrackOrderModalProps) {
+  useLockBodyScroll(open);
   const [mode, setMode] = useState<'phone' | 'reference'>(initialReference ? 'reference' : 'phone');
   const [query, setQuery] = useState(initialReference);
   const [loading, setLoading] = useState(false);

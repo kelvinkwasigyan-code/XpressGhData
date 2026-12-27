@@ -18,10 +18,12 @@ import { BRAND_INFO } from '@/lib/store';
 import { isAgentSubdomainHost } from '@/lib/domain';
 import { TrackOrderModal } from '@/components/TrackOrderModal';
 import { NotificationBell } from '@/components/NotificationBell';
+import { useLockBodyScroll } from '@/lib/useLockBodyScroll';
 
 export function SiteHeader() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  useLockBodyScroll(open);
   const [trackOpen, setTrackOpen] = useState(false);
   const [alreadyJoined, setAlreadyJoined] = useState(false);
   const [isAgentSubdomain, setIsAgentSubdomain] = useState(false);
