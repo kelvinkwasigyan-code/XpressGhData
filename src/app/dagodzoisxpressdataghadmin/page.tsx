@@ -4,6 +4,7 @@ import { AdminConsoleClient } from '@/components/AdminConsoleClient';
 export const metadata: Metadata = {
   title: 'Administrative Console | XpressDataGH',
   description: 'Operations and agent command center for XpressDataGH.',
+  manifest: '/dagodzoisxpressdataghadmin/manifest.webmanifest',
   icons: {
     icon: '/icon-admin.png',
     shortcut: '/icon-admin.png',
