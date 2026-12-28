@@ -497,10 +497,17 @@ export function AdminConsoleClient() {
         if (wsList.length > 0) {
           const nextWs: Record<string, number> = {};
           for (const item of wsList as Record<string, unknown>[]) {
-            const code = String(item.bundle_code || '').toUpperCase();
+            const rawCode = String(item.bundle_code || '').toUpperCase();
+            const altCode = rawCode.startsWith('TELECEL-')
+              ? rawCode.replace(/^TELECEL-/, 'TEL-')
+              : rawCode;
             const cost = Number(item.wholesale_price_ghs ?? item.price ?? 0);
-            if (!code || !Number.isFinite(cost) || cost <= 0) continue;
-            const match = BUNDLES.find((b) => b.bundleCode.toUpperCase() === code);
+            if (!rawCode || !Number.isFinite(cost) || cost <= 0) continue;
+            const match = BUNDLES.find(
+              (b) =>
+                b.bundleCode.toUpperCase() === rawCode ||
+                b.bundleCode.toUpperCase() === altCode
+            );
             if (match) nextWs[match.id] = cost;
           }
           setWholesaleCosts(nextWs);
@@ -686,19 +693,45 @@ export function AdminConsoleClient() {
     () => rangeOrders.filter((o) => o.tier === 'agent'),
     [rangeOrders]
   );
+  const resolveOrderMargin = useCallback(
+    (o: DataOrder): { ws: number; salePrice: number; profit: number } => {
+      const matchedBundle =
+        BUNDLES.find((b) => b.id === o.bundleId) ||
+        BUNDLES.find(
+          (b) =>
+            b.network === o.network &&
+            (b.volumeLabel.toLowerCase() === String(o.volumeLabel || '').toLowerCase() ||
+              b.title.toLowerCase() === String(o.bundleTitle || '').toLowerCase())
+        ) ||
+        BUNDLES.find((b) =>
+          String(o.bundleTitle || '').toLowerCase().includes(b.volumeLabel.toLowerCase()) &&
+          b.network === o.network
+        );
+
+      const resolvedId = o.bundleId || matchedBundle?.id || '';
+      const ws = (resolvedId ? wholesaleCosts[resolvedId] : 0) ?? 0;
+      const salePrice =
+        o.tier === 'agent' && matchedBundle
+          ? customPrices[matchedBundle.id]?.agentPrice ?? matchedBundle.agentPrice
+          : o.unitPrice;
+      const profit = ws > 0 ? salePrice - ws : 0;
+      return { ws, salePrice, profit };
+    },
+    [wholesaleCosts, customPrices]
+  );
+
   const { storefrontProfit, agentProfit } = useMemo(() => {
     let store = 0;
     let agent = 0;
     for (const o of rangeOrders) {
       if (o.status === 'REFUNDED') continue;
-      const ws = wholesaleCosts[o.bundleId] ?? 0;
+      const { ws, profit } = resolveOrderMargin(o);
       if (ws <= 0) continue;
-      const profit = o.unitPrice - ws;
       if (o.tier === 'agent') agent += profit;
       else store += profit;
     }
     return { storefrontProfit: store, agentProfit: agent };
-  }, [rangeOrders, wholesaleCosts]);
+  }, [rangeOrders, resolveOrderMargin]);
 
   if (checkingSession) {
     return (
@@ -3596,9 +3629,8 @@ export function AdminConsoleClient() {
             return metricDetailModal === 'agent_profit' ? o.tier === 'agent' : o.tier !== 'agent';
           })
           .map((o) => {
-            const ws = wholesaleCosts[o.bundleId] ?? 0;
-            const profit = ws > 0 ? o.unitPrice - ws : 0;
-            return { ...o, ws, profit };
+            const { ws, salePrice, profit } = resolveOrderMargin(o);
+            return { ...o, unitPrice: salePrice, ws, profit };
           });
         const sumUnit = rangeOrders.reduce((s, o) => s + o.unitPrice, 0);
         const sumFees = rangeOrders.reduce((s, o) => s + o.gatewayFee, 0);
