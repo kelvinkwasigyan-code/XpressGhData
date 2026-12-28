@@ -18,23 +18,32 @@ export async function POST(request: Request) {
   try {
     const body = (await request.json()) as {
       orderId?: string;
+      reference?: string;
       action?: 'mark_delivered' | 'mark_on_hold' | 'retry' | 'refund_wallet';
       reason?: string;
     };
 
-    if (!body.orderId || !body.action) {
-      return NextResponse.json({ error: 'orderId and action are required.' }, { status: 400 });
+    if ((!body.orderId && !body.reference) || !body.action) {
+      return NextResponse.json({ error: 'orderId (or reference) and action are required.' }, { status: 400 });
     }
 
     const admin = createAdminClient();
-    const { data: order, error: fetchErr } = await admin
-      .from('orders')
-      .select('*')
-      .eq('id', body.orderId)
-      .single();
+    const isUuid = Boolean(
+      body.orderId &&
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.orderId)
+    );
+    let orderQuery = admin.from('orders').select('*');
+    if (isUuid && body.orderId) {
+      orderQuery = orderQuery.eq('id', body.orderId);
+    } else if (body.reference) {
+      orderQuery = orderQuery.eq('reference', body.reference.trim());
+    } else if (body.orderId) {
+      orderQuery = orderQuery.eq('reference', body.orderId.trim());
+    }
+    const { data: order, error: fetchErr } = await orderQuery.maybeSingle();
 
     if (fetchErr || !order) {
-      return NextResponse.json({ error: 'Order not found.' }, { status: 404 });
+      return NextResponse.json({ error: 'Order not found in database.' }, { status: 404 });
     }
 
     if (body.action === 'refund_wallet') {
@@ -97,11 +106,25 @@ export async function POST(request: Request) {
         ? 'ON HOLD'
         : 'PROCESSING';
 
+    let retryRefUsed: string | null = null;
     if (body.action === 'retry' && isBundleServerConfigured()) {
-      const bundle = BUNDLES.find((b) => b.id === String(order.bundle_id || ''));
+      const bundle =
+        BUNDLES.find((b) => b.id === String(order.bundle_id || '')) ||
+        BUNDLES.find(
+          (b) =>
+            b.network === order.network &&
+            (b.title.toLowerCase() === String(order.bundle_title || '').toLowerCase() ||
+              b.volumeLabel.toLowerCase() === String(order.volume_label || '').toLowerCase())
+        );
+      if (!bundle) {
+        return NextResponse.json(
+          { error: `Could not match bundle "${order.bundle_title || order.bundle_id}" for retry.` },
+          { status: 400 }
+        );
+      }
       const retryRef = `${String(order.reference)}-R${Date.now().toString().slice(-4)}`;
+      retryRefUsed = retryRef;
       if (
-        bundle &&
         (bundle.category === 'non_expiry_data' || bundle.category === '90_day_data') &&
         (order.network === 'YELLO' || order.network === 'TELECEL' || order.network === 'AIRTELTIGO')
       ) {
@@ -113,13 +136,18 @@ export async function POST(request: Request) {
         });
         if (!bsRes.ok) {
           return NextResponse.json(
-            { error: bsRes.data?.message || `Bundle Server rejected retry (${bsRes.status})` },
+            {
+              error:
+                bsRes.data?.message ||
+                bsRes.data?.error ||
+                `Bundle Server rejected retry (${bsRes.status})`,
+            },
             { status: 400 }
           );
         }
         const remoteStatus = String(bsRes.data?.data?.status || bsRes.data?.status || '').toUpperCase();
         nextStatus = remoteStatus === 'DELIVERED' || remoteStatus === 'COMPLETED' ? 'DELIVERED' : 'PROCESSING';
-      } else if (bundle && bundle.category === 'result_checker') {
+      } else if (bundle.category === 'result_checker') {
         const checkerType = bundle.bundleCode === 'BECE' ? 'BECE' : 'WAEC';
         const bsRes = await bsPlaceCheckerOrder({
           checkerType,
@@ -128,7 +156,12 @@ export async function POST(request: Request) {
         });
         if (!bsRes.ok) {
           return NextResponse.json(
-            { error: bsRes.data?.message || `Bundle Server rejected retry (${bsRes.status})` },
+            {
+              error:
+                bsRes.data?.message ||
+                bsRes.data?.error ||
+                `Bundle Server rejected retry (${bsRes.status})`,
+            },
             { status: 400 }
           );
         }
@@ -139,7 +172,11 @@ export async function POST(request: Request) {
 
     const { error: statusErr } = await admin
       .from('orders')
-      .update({ status: nextStatus, updated_at: new Date().toISOString() })
+      .update({
+        status: nextStatus,
+        ...(retryRefUsed ? { batch_id: retryRefUsed } : {}),
+        updated_at: new Date().toISOString(),
+      })
       .eq('id', order.id);
 
     if (statusErr) {

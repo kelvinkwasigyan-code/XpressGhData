@@ -8,7 +8,7 @@ import { createAdminClient, isSupabaseAdminConfigured } from '@/lib/supabase/ser
  * views always match Bundle Server.
  */
 export async function syncProcessingOrdersWithBundleServer<
-  T extends Pick<DataOrder, 'reference' | 'status'>,
+  T extends Pick<DataOrder, 'reference' | 'status'> & { batchId?: string },
 >(orders: T[], maxToPoll = 20): Promise<T[]> {
   if (!isBundleServerConfigured() || orders.length === 0) {
     return orders;
@@ -28,7 +28,9 @@ export async function syncProcessingOrdersWithBundleServer<
   await Promise.all(
     candidates.map(async (order) => {
       try {
-        const res = await bsPollOrderStatus(order.reference);
+        const pollRef =
+          order.batchId && /-R\d+$/i.test(order.batchId) ? order.batchId : order.reference;
+        const res = await bsPollOrderStatus(pollRef);
         if (!res.ok || !res.data) return;
 
         const remoteStatus = String(

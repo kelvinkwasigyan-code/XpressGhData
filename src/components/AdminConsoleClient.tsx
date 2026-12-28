@@ -146,7 +146,16 @@ export function AdminConsoleClient() {
     isActive: boolean;
     createdAt: string;
   } | null>(null);
-  useLockBodyScroll(drawerOpen || dispatchModalOpen || Boolean(metricDetailModal) || Boolean(selectedAgentDetail));
+  const [selectedOrderDetail, setSelectedOrderDetail] = useState<DataOrder | null>(null);
+  const [orderActionBusyRef, setOrderActionBusyRef] = useState<string | null>(null);
+  const [orderNetworkFilter, setOrderNetworkFilter] = useState<'ALL' | 'YELLO' | 'TELECEL' | 'AIRTELTIGO'>('ALL');
+  useLockBodyScroll(
+    drawerOpen ||
+      dispatchModalOpen ||
+      Boolean(metricDetailModal) ||
+      Boolean(selectedAgentDetail) ||
+      Boolean(selectedOrderDetail)
+  );
   const [withdrawals, setWithdrawals] = useState<Array<{ id: string; agent_email?: string; momo_number: string; amount: number; status: string; transfer_reference?: string }>>([]);
   const [promoCodes, setPromoCodes] = useState<Array<{ id: string; code: string; discount_percent: number; max_uses: number; uses_count: number; is_active: boolean }>>([]);
   const [dbWebhookLogs, setDbWebhookLogs] = useState<Array<{ id: string; provider: string; event_type: string; reference?: string; status: string; created_at: string }>>([]);
@@ -581,12 +590,69 @@ export function AdminConsoleClient() {
     const q = orderSearch.trim().toLowerCase();
     return orders.filter((o) => {
       if (orderFilter !== 'all' && o.status !== orderFilter) return false;
+      if (orderNetworkFilter !== 'ALL' && o.network !== orderNetworkFilter) return false;
       if (q && !`${o.reference} ${o.phone} ${o.bundleTitle}`.toLowerCase().includes(q)) {
         return false;
       }
       return true;
     });
-  }, [orders, orderFilter, orderSearch]);
+  }, [orders, orderFilter, orderNetworkFilter, orderSearch]);
+
+  async function runOrderAction(
+    order: DataOrder,
+    action: 'mark_delivered' | 'mark_on_hold' | 'retry' | 'refund_wallet'
+  ) {
+    setOrderActionBusyRef(order.reference);
+    try {
+      const res = await fetch('/api/admin/orders/action', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-admin-pin': pin },
+        body: JSON.stringify({
+          orderId: order.id,
+          reference: order.reference,
+          action,
+          reason: action === 'refund_wallet' ? 'Admin refund' : undefined,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast('err', data.error || 'Order action failed.');
+        return;
+      }
+      const nextStatus =
+        data.status ||
+        (action === 'mark_delivered'
+          ? 'DELIVERED'
+          : action === 'mark_on_hold'
+            ? 'ON HOLD'
+            : action === 'refund_wallet'
+              ? 'REFUNDED'
+              : 'PROCESSING');
+      setOrders((prev) =>
+        prev.map((item) =>
+          item.reference === order.reference
+            ? { ...item, status: nextStatus as DataOrder['status'] }
+            : item
+        )
+      );
+      setSelectedOrderDetail((prev) =>
+        prev && prev.reference === order.reference
+          ? { ...prev, status: nextStatus as DataOrder['status'] }
+          : prev
+      );
+      showToast(
+        'ok',
+        action === 'retry'
+          ? `Retried ${order.reference} -> ${nextStatus}`
+          : `Order ${order.reference} updated to ${nextStatus}`
+      );
+      void loadConsoleData(pin);
+    } catch {
+      showToast('err', 'Network error updating order.');
+    } finally {
+      setOrderActionBusyRef(null);
+    }
+  }
 
   const rangeOrders = useMemo(() => {
     if (overviewRange === 'all') return orders;
@@ -1481,178 +1547,289 @@ export function AdminConsoleClient() {
             </div>
           )}
 
-          {activeTab === 'orders' && (
-            <div className="space-y-3.5 sm:space-y-4">
-              <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2">
-                <div className="flex items-center gap-2 w-full sm:w-auto sm:flex-1 sm:max-w-xs">
-                  <div className="relative flex-1">
-                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="search"
-                      value={orderSearch}
-                      onChange={(e) => setOrderSearch(e.target.value)}
-                      placeholder="Search phone or reference..."
-                      className="w-full h-9 pl-8 pr-3 rounded-full bg-white border border-slate-200 text-xs"
-                    />
+          {activeTab === 'orders' && (() => {
+            const counts: Record<OrderFilter, number> = {
+              all: orders.length,
+              DELIVERED: orders.filter((o) => o.status === 'DELIVERED').length,
+              PROCESSING: orders.filter((o) => o.status === 'PROCESSING').length,
+              'ON HOLD': orders.filter((o) => o.status === 'ON HOLD').length,
+              REFUNDED: orders.filter((o) => o.status === 'REFUNDED').length,
+            };
+            return (
+              <div className="space-y-4">
+                {/* Orders Header & Filters */}
+                <div className="rounded-[24px] bg-white border border-slate-200/80 shadow-xs p-4 sm:p-5 space-y-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h2 className="text-base font-extrabold text-[#071B3A]">Orders &amp; Fulfillment</h2>
+                      <p className="text-xs text-slate-500">
+                        Showing {filteredOrders.length} of {orders.length} order(s) &bull; Retry rejected or held orders anytime
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          showToast('ok', 'Syncing with Bundle Server...');
+                          const res = await fetch('/api/admin/orders/sync', {
+                            method: 'POST',
+                            headers: { 'x-admin-pin': pin },
+                          }).catch(() => null);
+                          if (res?.ok) {
+                            void loadConsoleData(pin);
+                            showToast('ok', 'Orders synced with Bundle Server');
+                          } else {
+                            showToast('err', 'Could not sync with Bundle Server');
+                          }
+                        }}
+                        className="px-3.5 py-2 rounded-full bg-[#1677FF]/10 hover:bg-[#1677FF]/20 text-[#1677FF] text-xs font-bold whitespace-nowrap"
+                      >
+                        Sync Status
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const rows = [
+                            ['Reference', 'Recipient', 'Bundle', 'Tier', 'Method', 'Paid', 'Status', 'CreatedAt'],
+                            ...filteredOrders.map((o) => [
+                              o.reference,
+                              o.phone,
+                              o.bundleTitle,
+                              o.tier,
+                              o.method,
+                              String(o.totalPaid),
+                              o.status,
+                              o.createdAt,
+                            ]),
+                          ];
+                          const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+                          const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+                          const url = URL.createObjectURL(blob);
+                          const a = document.createElement('a');
+                          a.href = url;
+                          a.download = `xpressdatagh-orders-${new Date().toISOString().slice(0, 10)}.csv`;
+                          a.click();
+                          URL.revokeObjectURL(url);
+                        }}
+                        className="px-3.5 py-2 rounded-full bg-[#F3F6FA] hover:bg-slate-200/70 border border-slate-200 text-xs font-bold text-[#071B3A] whitespace-nowrap"
+                      >
+                        Export CSV
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                    <div className="relative sm:col-span-8">
+                      <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="search"
+                        value={orderSearch}
+                        onChange={(e) => setOrderSearch(e.target.value)}
+                        placeholder="Search by phone, reference, or bundle..."
+                        className="w-full h-10 pl-9 pr-3 rounded-xl bg-[#F3F6FA] border border-slate-200 text-xs text-[#071B3A]"
+                      />
+                    </div>
+                    <select
+                      value={orderNetworkFilter}
+                      onChange={(e) =>
+                        setOrderNetworkFilter(e.target.value as 'ALL' | 'YELLO' | 'TELECEL' | 'AIRTELTIGO')
+                      }
+                      aria-label="Filter by network"
+                      className="sm:col-span-4 h-10 px-3 rounded-xl bg-[#F3F6FA] border border-slate-200 text-xs font-bold text-[#071B3A]"
+                    >
+                      <option value="ALL">All Networks</option>
+                      <option value="YELLO">MTN</option>
+                      <option value="TELECEL">Telecel</option>
+                      <option value="AIRTELTIGO">AirtelTigo</option>
+                    </select>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {(['all', 'ON HOLD', 'PROCESSING', 'DELIVERED', 'REFUNDED'] as OrderFilter[]).map((f) => (
+                      <button
+                        key={f}
+                        type="button"
+                        onClick={() => setOrderFilter(f)}
+                        className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border transition-colors ${
+                          orderFilter === f
+                            ? 'bg-[#071B3A] text-white border-[#071B3A]'
+                            : 'bg-[#F3F6FA] border-slate-200 text-slate-600 hover:text-[#071B3A]'
+                        }`}
+                      >
+                        {f === 'all' ? 'All' : f} ({counts[f]})
+                      </button>
+                    ))}
                   </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-1.5 max-w-full">
-                  {(['all', 'DELIVERED', 'PROCESSING', 'ON HOLD', 'REFUNDED'] as OrderFilter[]).map((f) => (
-                    <button
-                      key={f}
-                      type="button"
-                      onClick={() => setOrderFilter(f)}
-                      className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border shrink-0 ${
-                        orderFilter === f
-                          ? 'bg-[#071B3A] text-white border-[#071B3A]'
-                          : 'bg-white border-slate-200 text-slate-600'
-                      }`}
-                    >
-                      {f === 'all' ? 'All' : f}
-                    </button>
-                  ))}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const rows = [
-                        ['Reference', 'Recipient', 'Bundle', 'Tier', 'Method', 'Paid', 'Status', 'CreatedAt'],
-                        ...filteredOrders.map((o) => [
-                          o.reference,
-                          o.phone,
-                          o.bundleTitle,
-                          o.tier,
-                          o.method,
-                          String(o.totalPaid),
-                          o.status,
-                          o.createdAt,
-                        ]),
-                      ];
-                      const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
-                      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-                      const url = URL.createObjectURL(blob);
-                      const a = document.createElement('a');
-                      a.href = url;
-                      a.download = `xpressdatagh-orders-${new Date().toISOString().slice(0, 10)}.csv`;
-                      a.click();
-                      URL.revokeObjectURL(url);
-                    }}
-                    className="sm:ml-auto px-3 py-1.5 rounded-full bg-white hover:bg-slate-50 border border-slate-200 text-xs font-bold text-[#071B3A] whitespace-nowrap shrink-0"
-                  >
-                    Export CSV
-                  </button>
-                </div>
-              </div>
 
-              <div className="rounded-[24px] bg-white border border-slate-200/80 shadow-xs overflow-hidden">
-                <div className="overflow-x-auto">
-                  <table className="admin-stack admin-stack-orders w-full sm:min-w-[740px] text-left text-xs">
-                    <thead className="bg-[#F8FAFC] text-slate-400 uppercase text-[10px]">
-                      <tr>
-                        <th className="px-4 py-2.5">Ref</th>
-                        <th className="px-4 py-2.5">Recipient</th>
-                        <th className="px-4 py-2.5">Bundle</th>
-                        <th className="px-4 py-2.5">Method</th>
-                        <th className="px-4 py-2.5">Paid</th>
-                        <th className="px-4 py-2.5">Status</th>
-                        <th className="px-4 py-2.5">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {filteredOrders.length === 0 ? (
+                {/* Mobile Order Cards */}
+                <div className="sm:hidden space-y-2.5">
+                  {filteredOrders.length === 0 ? (
+                    <div className="rounded-2xl bg-white border border-slate-200/80 p-8 text-center text-xs text-slate-400">
+                      No matching orders.
+                    </div>
+                  ) : (
+                    filteredOrders.map((o) => {
+                      const busy = orderActionBusyRef === o.reference;
+                      const canRetry = o.status === 'ON HOLD' || o.status === 'REFUNDED' || o.status === 'PROCESSING';
+                      return (
+                        <div
+                          key={o.reference}
+                          className="rounded-2xl bg-white border border-slate-200/80 p-4 shadow-2xs space-y-2.5 text-xs"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="font-extrabold text-[#071B3A] truncate">{o.bundleTitle}</p>
+                              <p className="font-mono text-[11px] text-slate-500 slashed-zero truncate">
+                                {o.reference} &bull; {o.phone}
+                              </p>
+                            </div>
+                            <span
+                              className={`px-2 py-0.5 rounded-full border text-[10px] font-bold whitespace-nowrap shrink-0 ${
+                                STATUS_STYLE[o.status] || ''
+                              }`}
+                            >
+                              {o.status}
+                            </span>
+                          </div>
+
+                          <div className="flex items-center justify-between text-[11px] text-slate-500 slashed-zero">
+                            <span className="capitalize">
+                              {o.tier} &bull; {o.createdAt ? new Date(o.createdAt).toLocaleDateString() : ''}
+                            </span>
+                            <strong className="text-sm text-[#071B3A]">{formatGHS(o.totalPaid)}</strong>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100">
+                            {canRetry && (
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => void runOrderAction(o, 'retry')}
+                                className="px-3 py-1.5 rounded-full bg-[#1677FF] text-white text-[11px] font-bold whitespace-nowrap disabled:opacity-50"
+                              >
+                                {busy ? 'Working...' : 'Retry'}
+                              </button>
+                            )}
+                            {o.status !== 'DELIVERED' && (
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => void runOrderAction(o, 'mark_delivered')}
+                                className="px-3 py-1.5 rounded-full bg-[#16A34A]/12 text-[#15803D] text-[11px] font-bold whitespace-nowrap disabled:opacity-50"
+                              >
+                                Delivered
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => setSelectedOrderDetail(o)}
+                              className="ml-auto px-3 py-1.5 rounded-full bg-[#F3F6FA] text-[#071B3A] text-[11px] font-bold whitespace-nowrap"
+                            >
+                              Manage
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+
+                {/* Desktop Orders Table */}
+                <div className="hidden sm:block rounded-[24px] bg-white border border-slate-200/80 shadow-xs overflow-hidden">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-[#F8FAFC] text-slate-400 uppercase text-[10px]">
                         <tr>
-                          <td colSpan={7} className="px-4 py-8 text-center text-slate-400">
-                            No matching orders.
-                          </td>
+                          <th className="px-4 py-3">Reference &amp; Time</th>
+                          <th className="px-4 py-3">Recipient &amp; Channel</th>
+                          <th className="px-4 py-3">Bundle</th>
+                          <th className="px-4 py-3">Paid</th>
+                          <th className="px-4 py-3">Status</th>
+                          <th className="px-4 py-3 text-right">Controls</th>
                         </tr>
-                      ) : (
-                        filteredOrders.map((o) => (
-                          <tr key={o.reference}>
-                            <td className="px-4 py-3 font-mono font-semibold slashed-zero">{o.reference}</td>
-                            <td className="px-4 py-3 font-mono slashed-zero">{o.phone}</td>
-                            <td className="px-4 py-3 font-bold">{o.bundleTitle}</td>
-                            <td className="px-4 py-3 uppercase text-[11px]">{o.method}</td>
-                            <td className="px-4 py-3 font-bold slashed-zero">{formatGHS(o.totalPaid)}</td>
-                            <td className="px-4 py-3">
-                              <span className={`px-2 py-0.5 rounded-full border text-[10px] font-bold whitespace-nowrap ${STATUS_STYLE[o.status] || ''}`}>
-                                {o.status}
-                              </span>
-                            </td>
-                            <td className="px-4 py-3">
-                              <div className="flex items-center gap-1.5">
-                                {o.status !== 'DELIVERED' && o.status !== 'REFUNDED' && (
-                                  <button
-                                    type="button"
-                                    onClick={async () => {
-                                      const res = await fetch('/api/admin/orders/action', {
-                                        method: 'POST',
-                                        headers: { 'Content-Type': 'application/json', 'x-admin-pin': pin },
-                                        body: JSON.stringify({ orderId: o.id, action: 'mark_delivered' }),
-                                      });
-                                      if (res.ok) {
-                                        showToast('ok', `Order ${o.reference} marked Delivered`);
-                                        void loadConsoleData(pin);
-                                      } else {
-                                        showToast('err', 'Failed to update order');
-                                      }
-                                    }}
-                                    className="px-2 py-1 rounded-lg bg-[#16A34A]/10 text-[#15803D] font-bold text-[10px] whitespace-nowrap"
-                                  >
-                                    Delivered
-                                  </button>
-                                )}
-                                {o.status === 'ON HOLD' && (
-                                  <button
-                                    type="button"
-                                    onClick={async () => {
-                                      const res = await fetch('/api/admin/orders/action', {
-                                        method: 'POST',
-                                        headers: { 'Content-Type': 'application/json', 'x-admin-pin': pin },
-                                        body: JSON.stringify({ orderId: o.id, action: 'retry' }),
-                                      });
-                                      if (res.ok) {
-                                        showToast('ok', `Retrying ${o.reference}`);
-                                        void loadConsoleData(pin);
-                                      } else {
-                                        showToast('err', 'Retry failed');
-                                      }
-                                    }}
-                                    className="px-2 py-1 rounded-lg bg-[#1677FF]/10 text-[#1677FF] font-bold text-[10px] whitespace-nowrap"
-                                  >
-                                    Retry
-                                  </button>
-                                )}
-                                {o.status !== 'REFUNDED' && (
-                                  <button
-                                    type="button"
-                                    onClick={async () => {
-                                      const res = await fetch('/api/admin/orders/action', {
-                                        method: 'POST',
-                                        headers: { 'Content-Type': 'application/json', 'x-admin-pin': pin },
-                                        body: JSON.stringify({ orderId: o.id, action: 'refund_wallet', reason: 'Admin refund' }),
-                                      });
-                                      if (res.ok) {
-                                        showToast('ok', `Refunded ${o.reference} to wallet`);
-                                        void loadConsoleData(pin);
-                                      } else {
-                                        showToast('err', 'Refund failed');
-                                      }
-                                    }}
-                                    className="px-2 py-1 rounded-lg bg-rose-50 text-rose-600 font-bold text-[10px] whitespace-nowrap"
-                                  >
-                                    Refund
-                                  </button>
-                                )}
-                              </div>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {filteredOrders.length === 0 ? (
+                          <tr>
+                            <td colSpan={6} className="px-4 py-10 text-center text-slate-400">
+                              No matching orders.
                             </td>
                           </tr>
-                        ))
-                      )}
-                    </tbody>
-                  </table>
+                        ) : (
+                          filteredOrders.map((o) => {
+                            const busy = orderActionBusyRef === o.reference;
+                            const canRetry =
+                              o.status === 'ON HOLD' || o.status === 'REFUNDED' || o.status === 'PROCESSING';
+                            return (
+                              <tr key={o.reference} className="hover:bg-slate-50/70">
+                                <td className="px-4 py-3">
+                                  <p className="font-mono font-bold text-[#071B3A] slashed-zero">{o.reference}</p>
+                                  <p className="text-[10px] text-slate-400">
+                                    {o.createdAt ? new Date(o.createdAt).toLocaleString() : '—'}
+                                  </p>
+                                </td>
+                                <td className="px-4 py-3">
+                                  <p className="font-mono font-semibold text-[#071B3A] slashed-zero">{o.phone}</p>
+                                  <p className="text-[10px] text-slate-500 capitalize">
+                                    {o.tier === 'agent' ? 'Agent Store' : 'Storefront'} &bull; {o.method}
+                                  </p>
+                                </td>
+                                <td className="px-4 py-3 font-bold text-[#071B3A]">{o.bundleTitle}</td>
+                                <td className="px-4 py-3 font-extrabold text-[#071B3A] slashed-zero">
+                                  {formatGHS(o.totalPaid)}
+                                </td>
+                                <td className="px-4 py-3">
+                                  <span
+                                    className={`px-2.5 py-1 rounded-full border text-[10px] font-bold whitespace-nowrap ${
+                                      STATUS_STYLE[o.status] || ''
+                                    }`}
+                                  >
+                                    {o.status}
+                                  </span>
+                                </td>
+                                <td className="px-4 py-3">
+                                  <div className="flex items-center justify-end gap-1.5">
+                                    {canRetry && (
+                                      <button
+                                        type="button"
+                                        disabled={busy}
+                                        onClick={() => void runOrderAction(o, 'retry')}
+                                        className="px-2.5 py-1.5 rounded-full bg-[#1677FF] hover:bg-[#145DA0] text-white font-bold text-[11px] whitespace-nowrap disabled:opacity-50"
+                                      >
+                                        {busy ? '...' : 'Retry'}
+                                      </button>
+                                    )}
+                                    {o.status !== 'DELIVERED' && (
+                                      <button
+                                        type="button"
+                                        disabled={busy}
+                                        onClick={() => void runOrderAction(o, 'mark_delivered')}
+                                        className="px-2.5 py-1.5 rounded-full bg-[#16A34A]/12 hover:bg-[#16A34A]/20 text-[#15803D] font-bold text-[11px] whitespace-nowrap disabled:opacity-50"
+                                      >
+                                        Delivered
+                                      </button>
+                                    )}
+                                    <button
+                                      type="button"
+                                      onClick={() => setSelectedOrderDetail(o)}
+                                      className="px-2.5 py-1.5 rounded-full bg-[#F3F6FA] hover:bg-slate-200/80 text-[#071B3A] font-bold text-[11px] whitespace-nowrap"
+                                    >
+                                      Manage
+                                    </button>
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          })
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
               </div>
-            </div>
-          )}
+            );
+          })()}
 
           {activeTab === 'pricing' && (
             <div className="rounded-[24px] bg-white border border-slate-200/80 shadow-xs p-5 space-y-4">
@@ -3696,6 +3873,81 @@ export function AdminConsoleClient() {
                     Open Agent Storefront &rarr;
                   </a>
                 )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+      {selectedOrderDetail && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#071B3A]/55 backdrop-blur-xs">
+          <div className="w-full max-w-md rounded-[28px] bg-white border border-slate-200/80 shadow-2xl overflow-hidden animate-sheet-up">
+            <div className="px-6 py-4 border-b border-slate-200/80 flex items-center justify-between gap-3">
+              <div>
+                <h3 className="text-base font-extrabold text-[#071B3A]">Manage Order</h3>
+                <p className="font-mono text-xs text-slate-500 slashed-zero">{selectedOrderDetail.reference}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedOrderDetail(null)}
+                className="w-8 h-8 rounded-full bg-[#F3F6FA] hover:bg-slate-200 text-[#071B3A] flex items-center justify-center shrink-0"
+                aria-label="Close order modal"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-6 space-y-3 text-xs">
+              {[
+                { label: 'Bundle', value: selectedOrderDetail.bundleTitle },
+                { label: 'Recipient', value: selectedOrderDetail.phone },
+                { label: 'Channel', value: selectedOrderDetail.tier === 'agent' ? 'Agent Store' : 'Storefront' },
+                { label: 'Paid', value: formatGHS(selectedOrderDetail.totalPaid) },
+                { label: 'Status', value: selectedOrderDetail.status },
+                {
+                  label: 'Created',
+                  value: selectedOrderDetail.createdAt
+                    ? new Date(selectedOrderDetail.createdAt).toLocaleString()
+                    : '—',
+                },
+              ].map((row) => (
+                <div key={row.label} className="flex items-center justify-between gap-3 py-1.5 border-b border-slate-100">
+                  <span className="text-slate-500 font-semibold">{row.label}</span>
+                  <span className="font-bold text-[#071B3A] text-right slashed-zero">{row.value}</span>
+                </div>
+              ))}
+
+              <div className="grid grid-cols-2 gap-2 pt-2">
+                <button
+                  type="button"
+                  disabled={orderActionBusyRef === selectedOrderDetail.reference}
+                  onClick={() => void runOrderAction(selectedOrderDetail, 'retry')}
+                  className="py-2.5 px-3 rounded-full bg-[#1677FF] hover:bg-[#145DA0] text-white font-bold whitespace-nowrap disabled:opacity-50"
+                >
+                  {orderActionBusyRef === selectedOrderDetail.reference ? 'Working...' : 'Retry Dispatch'}
+                </button>
+                <button
+                  type="button"
+                  disabled={orderActionBusyRef === selectedOrderDetail.reference}
+                  onClick={() => void runOrderAction(selectedOrderDetail, 'mark_delivered')}
+                  className="py-2.5 px-3 rounded-full bg-[#16A34A] hover:bg-green-700 text-white font-bold whitespace-nowrap disabled:opacity-50"
+                >
+                  Mark Delivered
+                </button>
+                <button
+                  type="button"
+                  disabled={orderActionBusyRef === selectedOrderDetail.reference}
+                  onClick={() => void runOrderAction(selectedOrderDetail, 'mark_on_hold')}
+                  className="py-2.5 px-3 rounded-full bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold whitespace-nowrap disabled:opacity-50"
+                >
+                  Put On Hold
+                </button>
+                <button
+                  type="button"
+                  disabled={orderActionBusyRef === selectedOrderDetail.reference || selectedOrderDetail.status === 'REFUNDED'}
+                  onClick={() => void runOrderAction(selectedOrderDetail, 'refund_wallet')}
+                  className="py-2.5 px-3 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 font-bold whitespace-nowrap disabled:opacity-50"
+                >
+                  Mark Refunded
+                </button>
               </div>
             </div>
           </div>

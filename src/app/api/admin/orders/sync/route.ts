@@ -18,7 +18,7 @@ export async function POST(request: Request) {
     const admin = createAdminClient();
     const { data } = await admin
       .from('orders')
-      .select('id, reference, status')
+      .select('id, reference, status, batch_id')
       .in('status', ['PROCESSING', 'ON HOLD', 'REFUNDED'])
       .order('created_at', { ascending: false })
       .limit(20);
@@ -31,6 +31,7 @@ export async function POST(request: Request) {
     const items = data.map((r) => ({
       reference: String(r.reference),
       status: String(r.status) as DataOrder['status'],
+      batchId: r.batch_id ? String(r.batch_id) : undefined,
     }));
 
     await syncProcessingOrdersWithBundleServer(items, 20);
