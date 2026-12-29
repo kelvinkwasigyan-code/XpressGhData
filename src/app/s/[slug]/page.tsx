@@ -33,14 +33,14 @@ async function loadAgentStore(slug: string) {
     const { data, error } = await admin
       .from('agent_stores')
       .select('agent_id, store_slug, store_name, store_logo, support_whatsapp, custom_prices, is_active')
-      .eq('store_slug', clean)
+      .in('store_slug', [clean, `/${clean}`])
       .maybeSingle();
 
     if (error) {
       const retry = await admin
         .from('agent_stores')
         .select('agent_id, store_slug, store_name, custom_prices, is_active')
-        .eq('store_slug', clean)
+        .in('store_slug', [clean, `/${clean}`])
         .maybeSingle();
       if (retry.data) {
         if (retry.data.is_active === false) return null;
@@ -69,24 +69,47 @@ async function loadAgentStore(slug: string) {
     }
 
     // Fallback: check auth.users in case agent registered but hasn't opened dashboard yet to create agent_stores row
-    const { data: listRes } = await admin.auth.admin.listUsers({ page: 1, perPage: 200 }).catch(() => ({ data: null }));
-    const users = Array.isArray(listRes?.users) ? listRes.users : [];
-    for (const u of users) {
-      const meta = (u.user_metadata || {}) as Record<string, unknown>;
-      const metaSlug = typeof meta.store_slug === 'string' ? meta.store_slug.toLowerCase().trim() : '';
-      const metaName = typeof meta.store_name === 'string' ? meta.store_name.trim() : '';
-      const derivedSlug = metaSlug || (metaName ? slugifyStore(metaName) : '');
-      if (derivedSlug && derivedSlug === clean) {
-        return {
-          agent_id: u.id,
-          store_slug: derivedSlug,
-          store_name: metaName || derivedSlug,
-          store_logo: typeof meta.store_logo === 'string' ? meta.store_logo : null,
-          support_whatsapp: typeof meta.support_whatsapp === 'string' ? meta.support_whatsapp : null,
-          custom_prices: {},
-          is_active: true,
-        };
+    for (let page = 1; page <= 5; page++) {
+      let users: Array<{ id: string; user_metadata?: Record<string, unknown> | null }> = [];
+      const { data: listRes } = await admin.auth.admin.listUsers({ page, perPage: 200 }).catch(() => ({ data: null }));
+      if (Array.isArray(listRes?.users)) {
+        users = listRes.users;
       }
+      if (users.length === 0 && page === 1 && process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) {
+        const res = await fetch(
+          `${process.env.NEXT_PUBLIC_SUPABASE_URL}/auth/v1/admin/users?page=${page}&per_page=200`,
+          {
+            headers: {
+              apikey: process.env.SUPABASE_SERVICE_ROLE_KEY,
+              Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}`,
+            },
+            cache: 'no-store',
+          }
+        ).catch(() => null);
+        if (res?.ok) {
+          const json = (await res.json().catch(() => ({}))) as { users?: typeof users };
+          if (Array.isArray(json.users)) users = json.users;
+        }
+      }
+      if (users.length === 0) break;
+      for (const u of users) {
+        const meta = (u.user_metadata || {}) as Record<string, unknown>;
+        const metaSlug = typeof meta.store_slug === 'string' ? slugifyStore(meta.store_slug) : '';
+        const metaName = typeof meta.store_name === 'string' ? meta.store_name.trim() : '';
+        const derivedSlug = metaSlug || (metaName ? slugifyStore(metaName) : '');
+        if (derivedSlug && derivedSlug === clean) {
+          return {
+            agent_id: u.id,
+            store_slug: derivedSlug,
+            store_name: metaName || derivedSlug,
+            store_logo: typeof meta.store_logo === 'string' ? meta.store_logo : null,
+            support_whatsapp: typeof meta.support_whatsapp === 'string' ? meta.support_whatsapp : null,
+            custom_prices: {},
+            is_active: true,
+          };
+        }
+      }
+      if (users.length < 200) break;
     }
     return null;
   } catch {
