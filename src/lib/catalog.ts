@@ -1,4 +1,5 @@
 ﻿import { BUNDLES, type DataBundle } from '@/lib/store';
+import { bsFetchNetworkStatus } from '@/lib/bundle-server';
 import {
   createAdminClient,
   createClient,
@@ -80,6 +81,13 @@ export async function getMergedCatalogBundles(options?: {
     ...(globalForCatalog.__expressDataKillswitches || {}),
   };
 
+  const networkStatusPromise = bsFetchNetworkStatus().catch(() => ({
+    allPaused: false,
+    disabledNetworks: [] as Array<'YELLO' | 'TELECEL' | 'AIRTELTIGO'>,
+    maintenanceMessage: '',
+    networks: {},
+  }));
+
   try {
     if (isSupabaseAdminConfigured()) {
       const admin = createAdminClient();
@@ -156,20 +164,28 @@ export async function getMergedCatalogBundles(options?: {
     console.error('getMergedCatalogBundles fallback warning:', err);
   }
 
+  const networkStatus = await networkStatusPromise;
   const label = (killswitches.restockLabel || '').trim() || 'Now Restocking...';
+  const providerReason =
+    networkStatus.maintenanceMessage || 'Temporarily paused for quick restocking. Orders will resume shortly.';
 
   const merged = BUNDLES.map((base) => {
     const ov = overrideMap[base.id];
     const isActive = ov ? ov.isActive !== false : true;
     const locked = isBundleLockedByKillswitch(base, killswitches);
+    const providerLocked =
+      networkStatus.allPaused ||
+      (base.network !== 'OTHER' &&
+        networkStatus.disabledNetworks.includes(base.network as 'YELLO' | 'TELECEL' | 'AIRTELTIGO'));
+    const outOfStock = locked || !isActive || providerLocked;
     return {
       ...base,
       retailPrice: ov && ov.retailPrice > 0 ? ov.retailPrice : base.retailPrice,
       agentPrice: ov && ov.agentPrice > 0 ? ov.agentPrice : base.agentPrice,
       promoPrice: ov && ov.promoPrice !== undefined ? ov.promoPrice : base.promoPrice,
       isActive,
-      outOfStock: locked || !isActive,
-      restockLabel: locked || !isActive ? label : undefined,
+      outOfStock,
+      restockLabel: providerLocked ? providerReason : outOfStock ? label : undefined,
     };
   });
 

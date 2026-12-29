@@ -65,6 +65,122 @@ export async function bsFetchBundles() {
   return data;
 }
 
+export type NormalizedNetworkCode = 'YELLO' | 'TELECEL' | 'AIRTELTIGO';
+
+export interface BundleServerNetworkStatus {
+  allPaused: boolean;
+  disabledNetworks: NormalizedNetworkCode[];
+  maintenanceMessage: string;
+  networks: Partial<
+    Record<
+      NormalizedNetworkCode,
+      {
+        name: string;
+        locked: boolean;
+        status: string;
+      }
+    >
+  >;
+}
+
+const EMPTY_NETWORK_STATUS: BundleServerNetworkStatus = {
+  allPaused: false,
+  disabledNetworks: [],
+  maintenanceMessage: '',
+  networks: {},
+};
+
+const globalForBsStatus = globalThis as unknown as {
+  __bsNetworkStatusCache?: { expiresAt: number; value: BundleServerNetworkStatus };
+};
+
+function normalizeNetworkCode(raw: string): NormalizedNetworkCode | null {
+  const upper = raw.trim().toUpperCase();
+  if (upper === 'YELLO' || upper === 'MTN') return 'YELLO';
+  if (upper === 'TELECEL' || upper === 'VODAFONE') return 'TELECEL';
+  if (upper === 'AT_PREMIUM' || upper === 'AIRTELTIGO' || upper === 'AT') return 'AIRTELTIGO';
+  return null;
+}
+
+export async function bsFetchNetworkStatus(): Promise<BundleServerNetworkStatus> {
+  if (!isBundleServerConfigured()) return EMPTY_NETWORK_STATUS;
+
+  const now = Date.now();
+  const cached = globalForBsStatus.__bsNetworkStatusCache;
+  if (cached && cached.expiresAt > now) {
+    return cached.value;
+  }
+
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 4000);
+    const res = await fetch(`${getBaseUrl()}/bundles`, {
+      headers: getHeaders(),
+      cache: 'no-store',
+      signal: controller.signal,
+    }).finally(() => clearTimeout(timer));
+
+    if (!res.ok) return cached?.value || EMPTY_NETWORK_STATUS;
+    const data = await res.json().catch(() => null);
+    if (!data || typeof data !== 'object') return cached?.value || EMPTY_NETWORK_STATUS;
+
+    const ns = (data.network_status && typeof data.network_status === 'object' ? data.network_status : {}) as Record<
+      string,
+      unknown
+    >;
+
+    const allPaused = Boolean(data.all_paused || ns.all_paused);
+    const maintenanceMessage = String(
+      data.maintenance_message ||
+        ns.maintenance_message ||
+        'Temporarily paused for quick restocking. Orders will resume shortly.'
+    ).trim();
+
+    const disabledSet = new Set<NormalizedNetworkCode>();
+    const rawDisabled = [
+      ...(Array.isArray(data.disabled_networks) ? data.disabled_networks : []),
+      ...(Array.isArray(ns.disabled_networks) ? ns.disabled_networks : []),
+    ];
+    for (const item of rawDisabled) {
+      if (typeof item === 'string') {
+        const norm = normalizeNetworkCode(item);
+        if (norm) disabledSet.add(norm);
+      }
+    }
+
+    const networks: BundleServerNetworkStatus['networks'] = {};
+    const rawNetworks = (ns.networks && typeof ns.networks === 'object' ? ns.networks : {}) as Record<
+      string,
+      { name?: unknown; locked?: unknown; status?: unknown }
+    >;
+    for (const [k, info] of Object.entries(rawNetworks)) {
+      const norm = normalizeNetworkCode(k);
+      if (!norm || !info || typeof info !== 'object') continue;
+      const locked = Boolean(info.locked) || String(info.status || '').toLowerCase() === 'maintenance';
+      if (locked) disabledSet.add(norm);
+      networks[norm] = {
+        name: String(info.name || norm),
+        locked,
+        status: String(info.status || (locked ? 'maintenance' : 'active')),
+      };
+    }
+
+    const parsed: BundleServerNetworkStatus = {
+      allPaused,
+      disabledNetworks: Array.from(disabledSet),
+      maintenanceMessage,
+      networks,
+    };
+    globalForBsStatus.__bsNetworkStatusCache = {
+      expiresAt: now + 30_000,
+      value: parsed,
+    };
+    return parsed;
+  } catch {
+    return cached?.value || EMPTY_NETWORK_STATUS;
+  }
+}
+
 export async function bsVerifyNumber(phoneNumber: string, network: 'MTN' | 'Telecel' | 'AirtelTigo') {
   const res = await fetch(`${getBaseUrl()}/verify`, {
     method: 'POST',

@@ -13,6 +13,7 @@ import {
   Tv,
   ArrowRight,
   CheckCircle2,
+  Lock,
 } from 'lucide-react';
 import {
   BUNDLES,
@@ -453,6 +454,12 @@ export function BuyPageClient({
               </p>
               {DATA_NETWORKS.map((net) => {
                 const isCurrent = activeTab === 'DATA' && selectedNetwork === net.key;
+                const netBundles = bundles.filter(
+                  (b) =>
+                    b.network === net.key &&
+                    (b.category === 'non_expiry_data' || b.category === '90_day_data')
+                );
+                const netLocked = netBundles.length > 0 && netBundles.every((b) => b.outOfStock);
                 return (
                   <button
                     key={net.key}
@@ -464,7 +471,15 @@ export function BuyPageClient({
                         : 'text-[#071B3A] hover:bg-slate-100/80'
                     }`}
                   >
-                    <span>{net.label}</span>
+                    <span className="flex items-center gap-2">
+                      <span>{net.label}</span>
+                      {netLocked && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-800 text-[10px] font-bold">
+                          <Lock className="w-2.5 h-2.5" />
+                          Locked
+                        </span>
+                      )}
+                    </span>
                     {isCurrent && <Check className={`w-4 h-4 ${net.activeText}`} />}
                   </button>
                 );
@@ -580,13 +595,22 @@ export function BuyPageClient({
         ) : (
           <div key={`${activeTab}-${selectedNetwork}`} className="space-y-3 animate-tab-enter">
             {visibleBundles.length > 0 && visibleBundles.every((b) => b.outOfStock) && (
-              <div className="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 flex items-center justify-between gap-2 text-xs font-bold text-amber-900">
-                <span>
-                  {DATA_NETWORKS.find((n) => n.key === selectedNetwork)?.label} &mdash;{' '}
-                  {visibleBundles[0]?.restockLabel || 'Now Restocking...'}
-                </span>
-                <span className="px-2.5 py-0.5 rounded-full bg-amber-200/70 text-[10px] uppercase whitespace-nowrap">
-                  Paused
+              <div className="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3.5 flex items-start justify-between gap-3 text-amber-950 shadow-2xs">
+                <div className="flex items-start gap-2.5 min-w-0">
+                  <div className="w-8 h-8 rounded-xl bg-amber-500/15 text-amber-700 flex items-center justify-center shrink-0 mt-0.5">
+                    <Lock className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs sm:text-sm font-extrabold text-amber-950">
+                      {DATA_NETWORKS.find((n) => n.key === selectedNetwork)?.label} &mdash; Temporarily Unavailable
+                    </p>
+                    <p className="text-xs font-medium text-amber-800 mt-0.5">
+                      {visibleBundles[0]?.restockLabel || 'Temporarily paused for quick restocking. Orders will resume shortly.'}
+                    </p>
+                  </div>
+                </div>
+                <span className="px-2.5 py-1 rounded-full bg-amber-200/80 text-amber-900 text-[10px] font-extrabold uppercase tracking-wide whitespace-nowrap shrink-0">
+                  Locked
                 </span>
               </div>
             )}
