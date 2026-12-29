@@ -456,7 +456,10 @@ export function AgentDashboardClient() {
                 className="w-6 h-6 object-contain shrink-0"
               />
               <p className="text-xs font-semibold text-[#071B3A] truncate">
-                Join our WhatsApp Channel for instant restocks &amp; agent promo drops
+                <span className="sm:hidden">WhatsApp Channel &amp; Restocks</span>
+                <span className="hidden sm:inline">
+                  Join our WhatsApp Channel for instant restocks &amp; agent promo drops
+                </span>
               </p>
             </div>
             <div className="flex items-center gap-2 shrink-0">
@@ -638,10 +641,10 @@ export function AgentDashboardClient() {
             <div className="space-y-5 animate-tab-enter">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                  <h1 className="text-xl sm:text-2xl font-extrabold text-[#071B3A]">
+                  <h1 className="text-lg sm:text-2xl font-extrabold text-[#071B3A] leading-snug">
                     Welcome back, {agentName}
                   </h1>
-                  <p className="text-xs sm:text-sm text-slate-500">{agentEmail}</p>
+                  <p className="text-xs sm:text-sm text-slate-500 truncate">{agentEmail}</p>
                 </div>
                 <button
                   type="button"
@@ -661,7 +664,7 @@ export function AgentDashboardClient() {
                       <DollarSign className="w-3.5 h-3.5" />
                     </span>
                   </div>
-                  <p className="text-sm sm:text-2xl font-extrabold tabular-nums slashed-zero truncate">{formatGHS(totalSales)}</p>
+                  <p className="text-[13px] sm:text-2xl font-extrabold tabular-nums slashed-zero tracking-tight whitespace-nowrap">{formatGHS(totalSales)}</p>
                   <p className="text-[10px] sm:text-[11px] text-white/85 font-semibold truncate">{totalSales > 0 ? 'Live sales' : 'No sales'}</p>
                 </div>
 
@@ -672,7 +675,7 @@ export function AgentDashboardClient() {
                       <BarChart3 className="w-3.5 h-3.5" />
                     </span>
                   </div>
-                  <p className="text-sm sm:text-2xl font-extrabold tabular-nums slashed-zero truncate">{formatGHS(netProfit)}</p>
+                  <p className="text-[13px] sm:text-2xl font-extrabold tabular-nums slashed-zero tracking-tight whitespace-nowrap">{formatGHS(netProfit)}</p>
                   <p className="text-[10px] sm:text-[11px] text-white/85 font-semibold truncate">Withdrawable</p>
                 </div>
 
@@ -683,7 +686,7 @@ export function AgentDashboardClient() {
                       <Users className="w-3.5 h-3.5" />
                     </span>
                   </div>
-                  <p className="text-sm sm:text-2xl font-extrabold tabular-nums slashed-zero truncate">{activeCustomers}</p>
+                  <p className="text-[13px] sm:text-2xl font-extrabold tabular-nums slashed-zero tracking-tight whitespace-nowrap">{activeCustomers}</p>
                   <p className="text-[10px] sm:text-[11px] text-[#071B3A]/80 font-bold truncate">Active</p>
                 </div>
               </div>
