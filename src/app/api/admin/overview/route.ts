@@ -9,6 +9,60 @@ import { paystackFetchRecentXdgOrders } from '@/lib/paystack';
 
 export const dynamic = 'force-dynamic';
 
+type AuthUserLike = {
+  id: string;
+  email?: string | null;
+  created_at?: string | null;
+  email_confirmed_at?: string | null;
+  user_metadata?: Record<string, unknown> | null;
+  app_metadata?: Record<string, unknown> | null;
+};
+
+async function fetchAllAuthUsers(admin: ReturnType<typeof createAdminClient>): Promise<AuthUserLike[]> {
+  const collected: AuthUserLike[] = [];
+  const perPage = 200;
+
+  for (let page = 1; page <= 10; page++) {
+    let pageUsers: AuthUserLike[] = [];
+    try {
+      const { data, error } = await admin.auth.admin.listUsers({ page, perPage });
+      if (!error && Array.isArray(data?.users)) {
+        pageUsers = data.users as AuthUserLike[];
+      }
+    } catch {
+      // fall through to direct REST fallback
+    }
+
+    // Fallback to direct GoTrue admin REST endpoint if SDK call returned empty on page 1
+    if (pageUsers.length === 0 && page === 1 && process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) {
+      try {
+        const res = await fetch(
+          `${process.env.NEXT_PUBLIC_SUPABASE_URL}/auth/v1/admin/users?page=${page}&per_page=${perPage}`,
+          {
+            headers: {
+              apikey: process.env.SUPABASE_SERVICE_ROLE_KEY,
+              Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}`,
+            },
+            cache: 'no-store',
+          }
+        );
+        if (res.ok) {
+          const json = (await res.json()) as { users?: AuthUserLike[] };
+          if (Array.isArray(json.users)) pageUsers = json.users;
+        }
+      } catch {
+        // non-blocking
+      }
+    }
+
+    if (pageUsers.length === 0) break;
+    collected.push(...pageUsers);
+    if (pageUsers.length < perPage) break;
+  }
+
+  return collected;
+}
+
 export async function GET(request: Request) {
   const auth = await requireAdminApi(request);
   if (!auth.ok) return auth.response;
@@ -67,8 +121,8 @@ export async function GET(request: Request) {
           admin.from('webhook_logs').select('*').order('created_at', { ascending: false }).limit(50),
           admin.from('platform_settings').select('*'),
           admin.from('notification_logs').select('*').order('created_at', { ascending: false }).limit(50),
-          admin.from('agent_stores').select('*').order('created_at', { ascending: false }).limit(200),
-          admin.auth.admin.listUsers({ perPage: 200 }).catch(() => ({ data: { users: [] } })),
+          admin.from('agent_stores').select('*').order('created_at', { ascending: false }).limit(500),
+          fetchAllAuthUsers(admin),
         ]);
 
       if (ordersRes.data) {
@@ -106,7 +160,7 @@ export async function GET(request: Request) {
       if (notifLogsRes.data) notificationLogs = notifLogsRes.data;
 
       // Build unified Agent Details Directory from agent_stores + auth.users + profiles
-      const authUsers = Array.isArray(authUsersRes?.data?.users) ? authUsersRes.data.users : [];
+      const authUsers = Array.isArray(authUsersRes) ? authUsersRes : [];
       const userById = new Map(authUsers.map((u) => [u.id, u]));
       const profileById = new Map((profilesRes.data || []).map((p) => [String(p.id), p]));
       const storeRows = Array.isArray(storesRes.data) ? storesRes.data : [];
@@ -124,7 +178,7 @@ export async function GET(request: Request) {
             : {};
         agentDirectory.push({
           agentId: uid,
-          fullName: String(meta.full_name || p?.full_name || st.store_name || 'Agent'),
+          fullName: String(meta.full_name || meta.name || p?.full_name || st.store_name || 'Agent'),
           email: String(st.agent_email || u?.email || p?.email || ''),
           storeName: String(st.store_name || meta.store_name || ''),
           storeSlug: String(st.store_slug || meta.store_slug || ''),
@@ -143,24 +197,51 @@ export async function GET(request: Request) {
         if (seenAgentIds.has(u.id)) continue;
         const meta = (u.user_metadata || {}) as Record<string, unknown>;
         const p = profileById.get(u.id);
-        if (meta.role === 'agent' || p?.role === 'agent' || meta.store_name) {
-          agentDirectory.push({
-            agentId: u.id,
-            fullName: String(meta.full_name || p?.full_name || 'Agent'),
-            email: String(u.email || p?.email || ''),
-            storeName: String(meta.store_name || ''),
-            storeSlug: String(meta.store_slug || ''),
-            phone: String(meta.phone || p?.phone || meta.support_whatsapp || ''),
-            supportWhatsapp: String(meta.support_whatsapp || ''),
-            momoPayout: String(meta.momo_payout || ''),
-            region: String(meta.region || ''),
-            dailyOrdersTarget: String(meta.daily_orders_target || ''),
-            customPricesCount: 0,
-            isActive: true,
-            createdAt: String(u.created_at || ''),
-          });
-        }
+        const role = String(meta.role || p?.role || '').toLowerCase();
+        if (role === 'admin' || role === 'customer') continue;
+        seenAgentIds.add(u.id);
+        agentDirectory.push({
+          agentId: u.id,
+          fullName: String(meta.full_name || meta.name || p?.full_name || u.email?.split('@')[0] || 'Agent'),
+          email: String(u.email || p?.email || ''),
+          storeName: String(meta.store_name || ''),
+          storeSlug: String(meta.store_slug || ''),
+          phone: String(meta.phone || p?.phone || meta.support_whatsapp || ''),
+          supportWhatsapp: String(meta.support_whatsapp || ''),
+          momoPayout: String(meta.momo_payout || ''),
+          region: String(meta.region || ''),
+          dailyOrdersTarget: String(meta.daily_orders_target || ''),
+          customPricesCount: 0,
+          isActive: true,
+          createdAt: String(u.created_at || ''),
+        });
       }
+
+      for (const p of profilesRes.data || []) {
+        const uid = String(p.id || '');
+        if (!uid || seenAgentIds.has(uid)) continue;
+        if (String(p.role || '').toLowerCase() !== 'agent') continue;
+        seenAgentIds.add(uid);
+        agentDirectory.push({
+          agentId: uid,
+          fullName: String(p.full_name || 'Agent'),
+          email: String(p.email || ''),
+          storeName: '',
+          storeSlug: '',
+          phone: String(p.phone || ''),
+          supportWhatsapp: '',
+          momoPayout: '',
+          region: '',
+          dailyOrdersTarget: '',
+          customPricesCount: 0,
+          isActive: true,
+          createdAt: String(p.created_at || ''),
+        });
+      }
+
+      agentDirectory.sort(
+        (a, b) => new Date(String(b.createdAt || 0)).getTime() - new Date(String(a.createdAt || 0)).getTime()
+      );
     } catch (err) {
       console.error('Admin overview query warning:', err);
     }
