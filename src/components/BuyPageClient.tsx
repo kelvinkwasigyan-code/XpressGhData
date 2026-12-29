@@ -666,7 +666,12 @@ export function BuyPageClient({
       />
 
       {paymentSuccessOrder && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#071B3A]/55 backdrop-blur-xs overflow-hidden">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="payment-success-title"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#071B3A]/60 backdrop-blur-sm overflow-hidden animate-[tabFadeUp_0.25s_ease-out_both]"
+        >
           {/* Confetti Particles */}
           <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
             {Array.from({ length: 24 }).map((_, idx) => {
@@ -692,18 +697,44 @@ export function BuyPageClient({
               0% { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 1; }
               100% { transform: translate3d(0, 100vh, 0) rotate(540deg); opacity: 0; }
             }
+            @keyframes xdgDataBeam {
+              0% { transform: translateX(-100%); }
+              100% { transform: translateX(220%); }
+            }
           `}</style>
 
-          <div className="relative z-10 w-full max-w-md rounded-[28px] bg-white border border-slate-200/80 shadow-2xl p-6 text-center space-y-4">
-            <div className="mx-auto w-14 h-14 rounded-full bg-[#16A34A]/12 text-[#16A34A] flex items-center justify-center">
-              <CheckCircle2 className="w-8 h-8" />
+          <div className="relative z-10 w-full max-w-md rounded-[28px] bg-white border border-slate-200/80 shadow-[0_24px_60px_rgba(7,27,58,0.28)] p-6 text-center space-y-4 animate-[successPop_0.45s_cubic-bezier(0.22,1,0.36,1)_both]">
+            <div className="relative mx-auto w-16 h-16 flex items-center justify-center">
+              <span
+                aria-hidden="true"
+                className="absolute inset-0 rounded-full bg-[#16A34A]/20 animate-[successRing_1.8s_ease-out_infinite]"
+              />
+              <div className="relative w-16 h-16 rounded-full bg-[#16A34A]/12 text-[#16A34A] flex items-center justify-center border border-[#16A34A]/25">
+                <CheckCircle2 className="w-9 h-9" />
+              </div>
             </div>
-            <div>
-              <h2 className="text-xl font-extrabold text-[#071B3A]">Payment Successful!</h2>
-              <p className="text-xs text-slate-500 mt-1">
-                Your order has been received and queued for instant delivery.
+
+            <div className="space-y-1.5">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#1677FF]/10 text-[#1677FF] text-[11px] font-bold">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#16A34A] animate-pulse" />
+                Dispatching Instant Bundle
+              </span>
+              <h2 id="payment-success-title" className="text-xl font-extrabold text-[#071B3A]">
+                Payment Successful!
+              </h2>
+              <p className="text-sm font-semibold text-slate-600">
+                Thank you for purchasing! Your data is on the way.
               </p>
             </div>
+
+            {/* Animated Delivery Progress Bar */}
+            <div className="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden" aria-hidden="true">
+              <div
+                className="h-full w-2/5 rounded-full bg-[linear-gradient(90deg,#1677FF,#00D9FF,#16A34A)]"
+                style={{ animation: 'xdgDataBeam 1.6s ease-in-out infinite' }}
+              />
+            </div>
+
             <div className="rounded-2xl bg-[#F3F6FA] border border-slate-200/80 p-4 text-left text-xs space-y-2">
               <div className="flex justify-between gap-2">
                 <span className="text-slate-500">Reference</span>
@@ -711,7 +742,7 @@ export function BuyPageClient({
               </div>
               <div className="flex justify-between gap-2">
                 <span className="text-slate-500">Bundle</span>
-                <span className="font-bold text-[#071B3A]">{paymentSuccessOrder.bundleTitle}</span>
+                <span className="font-bold text-[#071B3A] text-right">{paymentSuccessOrder.bundleTitle}</span>
               </div>
               {paymentSuccessOrder.phone && (
                 <div className="flex justify-between gap-2">
@@ -724,21 +755,22 @@ export function BuyPageClient({
                 <span className="font-bold text-[#16A34A] slashed-zero">{paymentSuccessOrder.amount}</span>
               </div>
             </div>
-            <div className="flex items-center gap-2 pt-1">
+
+            <div className="flex items-center gap-2.5 pt-1">
               <button
                 type="button"
                 onClick={() => {
                   setPaymentSuccessOrder(null);
                   setTrackOpen(true);
                 }}
-                className="flex-1 h-11 rounded-full bg-[#1677FF] hover:bg-[#145DA0] text-white text-xs font-bold whitespace-nowrap"
+                className="flex-1 h-11 px-4 rounded-full bg-[#1677FF] hover:bg-[#145DA0] text-white text-xs font-bold whitespace-nowrap shadow-[0_8px_20px_rgba(22,119,255,0.28)] transition-colors"
               >
                 Track Order
               </button>
               <button
                 type="button"
                 onClick={() => setPaymentSuccessOrder(null)}
-                className="h-11 px-5 rounded-full bg-[#F3F6FA] hover:bg-slate-200 text-[#071B3A] text-xs font-bold whitespace-nowrap"
+                className="h-11 px-5 rounded-full bg-[#F3F6FA] hover:bg-slate-200 text-[#071B3A] text-xs font-bold whitespace-nowrap transition-colors"
               >
                 Done
               </button>
