@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getRecentOrders } from '@/lib/store';
+import type { DataOrder } from '@/lib/store';
 import { createAdminClient, createClient, isSupabaseAdminConfigured, isSupabaseConfigured } from '@/lib/supabase/server';
 import { notifyWithdrawalEvent } from '@/lib/notifications';
 import { getMergedCatalogBundles } from '@/lib/catalog';
@@ -7,49 +7,67 @@ import { syncProcessingOrdersWithBundleServer } from '@/lib/order-sync';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
-  let orders = getRecentOrders(50).filter((o) => o.tier === 'agent');
-  const recordedProfits = new Map<string, number>();
-  let currentAgentId: string | null = null;
-
+async function resolveAuthenticatedAgent(request: Request): Promise<{ id: string; email: string | null } | null> {
   if (isSupabaseConfigured()) {
     try {
       const sb = await createClient();
       const { data: authData } = await sb.auth.getUser();
-      if (authData?.user?.id) currentAgentId = authData.user.id;
+      if (authData?.user?.id) {
+        return { id: authData.user.id, email: authData.user.email || null };
+      }
     } catch {
-      // ignore session lookup failure
+      // fall through to Bearer token check
     }
   }
+
+  const authHeader = request.headers.get('authorization') || '';
+  const bearer = authHeader.toLowerCase().startsWith('bearer ') ? authHeader.slice(7).trim() : '';
+  if (bearer && isSupabaseAdminConfigured()) {
+    try {
+      const admin = createAdminClient();
+      const { data } = await admin.auth.getUser(bearer);
+      if (data?.user?.id) {
+        return { id: data.user.id, email: data.user.email || null };
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  return null;
+}
+
+export async function GET(request: Request) {
+  const agent = await resolveAuthenticatedAgent(request);
+  if (!agent) {
+    return NextResponse.json(
+      {
+        error: 'Unauthorized',
+        totalSales: 0,
+        netProfit: 0,
+        minWithdrawal: 30,
+        withdrawalFeePercent: 2,
+        activeCustomers: 0,
+        orders: [],
+      },
+      { status: 401 }
+    );
+  }
+
+  let orders: DataOrder[] = [];
+  const recordedProfits = new Map<string, number>();
 
   if (isSupabaseAdminConfigured()) {
     try {
       const admin = createAdminClient();
-      let query = admin
+      const { data: rows, error } = await admin
         .from('orders')
         .select('*')
-        .eq('tier', 'agent')
+        .eq('agent_id', agent.id)
         .order('created_at', { ascending: false })
-        .limit(50);
+        .limit(100);
 
-      if (currentAgentId) {
-        query = query.eq('agent_id', currentAgentId);
-      }
-
-      const { data, error } = await query;
-      const rows =
-        error && currentAgentId
-          ? (
-              await admin
-                .from('orders')
-                .select('*')
-                .eq('tier', 'agent')
-                .order('created_at', { ascending: false })
-                .limit(50)
-            ).data
-          : data;
-
-      if (rows) {
+      if (!error && Array.isArray(rows)) {
         orders = rows.map((row) => {
           const id = String(row.id);
           if (row.agent_profit !== null && row.agent_profit !== undefined) {
@@ -140,21 +158,12 @@ export async function POST(request: Request) {
   const withdrawalFee = Number((amount * WITHDRAWAL_FEE_RATE).toFixed(2));
   const netPayout = Number((amount - withdrawalFee).toFixed(2));
   const reference = `WD-${Date.now().toString().slice(-6)}`;
-  let agentEmail: string | null = String(body?.email || '').trim() || null;
-  let agentId: string | null = null;
-
-  if (isSupabaseConfigured()) {
-    try {
-      const sb = await createClient();
-      const { data: authData } = await sb.auth.getUser();
-      if (authData?.user) {
-        agentId = authData.user.id;
-        agentEmail = agentEmail || authData.user.email || null;
-      }
-    } catch {
-      // ignore session lookup failure
-    }
+  const agent = await resolveAuthenticatedAgent(request);
+  if (!agent) {
+    return NextResponse.json({ error: 'Unauthorized. Please sign in again.' }, { status: 401 });
   }
+  const agentEmail: string | null = String(body?.email || '').trim() || agent.email;
+  const agentId: string = agent.id;
 
   if (isSupabaseAdminConfigured()) {
     try {

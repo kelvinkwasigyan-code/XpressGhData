@@ -246,9 +246,17 @@ export function AgentDashboardClient() {
         // Keep localStorage fallback
       });
 
-    fetch('/api/agent/overview', { cache: 'no-store' })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
+    (async () => {
+      try {
+        const supabase = createClient();
+        const { data: sessData } = await supabase.auth.getSession();
+        const token = sessData?.session?.access_token;
+        const res = await fetch('/api/agent/overview', {
+          cache: 'no-store',
+          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        });
+        if (!res.ok) return;
+        const data = await res.json();
         if (!active || !data) return;
         if (typeof data.totalSales === 'number') setTotalSales(data.totalSales);
         if (typeof data.netProfit === 'number') setNetProfit(data.netProfit);
@@ -265,10 +273,10 @@ export function AgentDashboardClient() {
             }))
           );
         }
-      })
-      .catch(() => {
+      } catch {
         // Keep zero fallback on error
-      });
+      }
+    })();
 
     const handleSectionEvent = (e: Event) => {
       const detail = (e as CustomEvent<NavSectionId>).detail;
@@ -1427,9 +1435,15 @@ export function AgentDashboardClient() {
                   }
                   setWithdrawSubmitting(true);
                   try {
+                    const supabase = createClient();
+                    const { data: sessData } = await supabase.auth.getSession();
+                    const token = sessData?.session?.access_token;
                     const res = await fetch('/api/agent/overview', {
                       method: 'POST',
-                      headers: { 'Content-Type': 'application/json' },
+                      headers: {
+                        'Content-Type': 'application/json',
+                        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+                      },
                       body: JSON.stringify({ amount, phone, email: agentEmail || undefined }),
                     });
                     const data = await res.json().catch(() => ({}));
