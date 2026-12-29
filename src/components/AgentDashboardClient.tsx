@@ -389,8 +389,8 @@ export function AgentDashboardClient() {
     );
   }
   return (
-    <div className="min-h-svh bg-[linear-gradient(180deg,#EAF4FF_0%,#F3F6FA_45%,#F3F6FA_100%)] text-[#071B3A] overflow-x-hidden">
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-xl border-b border-slate-200/80">
+    <div className="min-h-svh w-full max-w-full overflow-x-hidden bg-[linear-gradient(180deg,#EAF4FF_0%,#F3F6FA_45%,#F3F6FA_100%)] text-[#071B3A]">
+      <header className="sticky top-0 z-40 w-full max-w-full overflow-x-hidden bg-white/95 backdrop-blur-xl border-b border-slate-200/80">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             {storeLogo ? (
@@ -653,42 +653,42 @@ export function AgentDashboardClient() {
                 </button>
               </div>
 
-              <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
-                <div className="min-w-0 min-h-[96px] sm:min-h-[112px] rounded-2xl bg-[linear-gradient(135deg,#1677FF_0%,#00A6FF_100%)] text-white p-3.5 sm:p-4 shadow-md shadow-[#1677FF]/20 flex flex-col justify-between gap-2">
+              <div className="grid grid-cols-3 gap-2 sm:gap-4">
+                <div className="min-w-0 min-h-[92px] sm:min-h-[112px] rounded-2xl bg-[linear-gradient(135deg,#1677FF_0%,#00A6FF_100%)] text-white p-2.5 sm:p-4 shadow-md shadow-[#1677FF]/20 flex flex-col justify-between gap-1.5 sm:gap-2">
                   <div className="flex items-center justify-between gap-1">
                     <p className="text-[10px] sm:text-[11px] font-bold text-white/90 uppercase tracking-wide truncate">Sales</p>
                     <span className="hidden sm:flex w-7 h-7 rounded-lg bg-white/20 text-white items-center justify-center shrink-0">
                       <DollarSign className="w-3.5 h-3.5" />
                     </span>
                   </div>
-                  <p className="text-base sm:text-2xl font-extrabold tabular-nums slashed-zero truncate">{formatGHS(totalSales)}</p>
+                  <p className="text-sm sm:text-2xl font-extrabold tabular-nums slashed-zero truncate">{formatGHS(totalSales)}</p>
                   <p className="text-[10px] sm:text-[11px] text-white/85 font-semibold truncate">{totalSales > 0 ? 'Live sales' : 'No sales'}</p>
                 </div>
 
-                <div className="min-w-0 min-h-[96px] sm:min-h-[112px] rounded-2xl bg-[linear-gradient(135deg,#059669_0%,#10B981_100%)] text-white p-3.5 sm:p-4 shadow-md shadow-emerald-600/20 flex flex-col justify-between gap-2">
+                <div className="min-w-0 min-h-[92px] sm:min-h-[112px] rounded-2xl bg-[linear-gradient(135deg,#059669_0%,#10B981_100%)] text-white p-2.5 sm:p-4 shadow-md shadow-emerald-600/20 flex flex-col justify-between gap-1.5 sm:gap-2">
                   <div className="flex items-center justify-between gap-1">
                     <p className="text-[10px] sm:text-[11px] font-bold text-white/90 uppercase tracking-wide truncate">Profit</p>
                     <span className="hidden sm:flex w-7 h-7 rounded-lg bg-white/20 text-white items-center justify-center shrink-0">
                       <BarChart3 className="w-3.5 h-3.5" />
                     </span>
                   </div>
-                  <p className="text-base sm:text-2xl font-extrabold tabular-nums slashed-zero truncate">{formatGHS(netProfit)}</p>
+                  <p className="text-sm sm:text-2xl font-extrabold tabular-nums slashed-zero truncate">{formatGHS(netProfit)}</p>
                   <p className="text-[10px] sm:text-[11px] text-white/85 font-semibold truncate">Withdrawable</p>
                 </div>
 
-                <div className="min-w-0 min-h-[96px] sm:min-h-[112px] rounded-2xl bg-[linear-gradient(135deg,#F59E0B_0%,#FFCC00_100%)] text-[#071B3A] p-3.5 sm:p-4 shadow-md shadow-amber-500/20 flex flex-col justify-between gap-2">
+                <div className="min-w-0 min-h-[92px] sm:min-h-[112px] rounded-2xl bg-[linear-gradient(135deg,#F59E0B_0%,#FFCC00_100%)] text-[#071B3A] p-2.5 sm:p-4 shadow-md shadow-amber-500/20 flex flex-col justify-between gap-1.5 sm:gap-2">
                   <div className="flex items-center justify-between gap-1">
                     <p className="text-[10px] sm:text-[11px] font-bold text-[#071B3A]/85 uppercase tracking-wide truncate">Customers</p>
                     <span className="hidden sm:flex w-7 h-7 rounded-lg bg-[#071B3A]/12 text-[#071B3A] items-center justify-center shrink-0">
                       <Users className="w-3.5 h-3.5" />
                     </span>
                   </div>
-                  <p className="text-base sm:text-2xl font-extrabold tabular-nums slashed-zero truncate">{activeCustomers}</p>
+                  <p className="text-sm sm:text-2xl font-extrabold tabular-nums slashed-zero truncate">{activeCustomers}</p>
                   <p className="text-[10px] sm:text-[11px] text-[#071B3A]/80 font-bold truncate">Active</p>
                 </div>
               </div>
 
-              <div className="rounded-[24px] bg-white border border-slate-200/80 p-5 space-y-3">
+              <div className="rounded-[24px] bg-white border border-slate-200/80 p-4 sm:p-5 space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <h2 className="text-sm font-extrabold text-[#071B3A]">Recent Store Orders</h2>
                   <button
@@ -699,7 +699,45 @@ export function AgentDashboardClient() {
                     View All
                   </button>
                 </div>
-                <div className="overflow-x-auto">
+
+                {/* Mobile Recent Orders Cards */}
+                <div className="sm:hidden space-y-2">
+                  {agentOrders.length === 0 ? (
+                    <p className="py-5 text-center text-xs text-slate-400">
+                      No store orders yet. Share your store link or place an order to get started.
+                    </p>
+                  ) : (
+                    agentOrders.slice(0, 6).map((tx) => (
+                      <div
+                        key={tx.ref}
+                        className="rounded-2xl bg-[#F3F6FA] border border-slate-200/80 p-3 space-y-1 text-xs"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono font-bold text-[#071B3A] truncate slashed-zero">{tx.ref}</span>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap shrink-0 ${
+                              tx.status === 'DELIVERED'
+                                ? 'bg-[#16A34A]/10 text-[#16A34A]'
+                                : tx.status === 'REFUNDED'
+                                  ? 'bg-rose-500/10 text-rose-600'
+                                  : 'bg-amber-500/10 text-amber-700'
+                            }`}
+                          >
+                            {tx.status}
+                          </span>
+                        </div>
+                        <p className="font-semibold text-[#071B3A] truncate">{tx.item}</p>
+                        <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 slashed-zero">
+                          <span className="truncate">{tx.customer}</span>
+                          <strong className="text-[#071B3A] shrink-0">{formatGHS(tx.amount)}</strong>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+
+                {/* Desktop Table */}
+                <div className="hidden sm:block overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead>
                       <tr className="border-b border-slate-100 text-slate-400 uppercase text-[10px]">
