@@ -532,11 +532,11 @@ export function AgentDashboardClient() {
           />
           <aside
             aria-label="Agent Navigation Drawer"
-            className={`relative z-10 w-[300px] max-w-[85vw] h-svh bg-white border-l border-slate-200 shadow-2xl flex flex-col overflow-y-auto p-4 space-y-4 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            className={`relative z-10 w-[300px] max-w-[85vw] h-full bg-white border-l border-slate-200 shadow-2xl flex flex-col overflow-hidden p-4 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
               mobileNavOpen ? 'translate-x-0' : 'translate-x-full'
             }`}
           >
-              <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
+              <div className="shrink-0 flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
                 <div className="flex items-center gap-2.5 min-w-0">
                   {storeLogo ? (
                     <Image
@@ -569,14 +569,14 @@ export function AgentDashboardClient() {
                 </button>
               </div>
 
-              <nav className="space-y-1 flex-1 overflow-y-auto pr-1">
+              <nav className="space-y-1 flex-1 min-h-0 overflow-y-auto py-3 pr-1">
                 {renderNavGroup(null, MAIN_NAV)}
                 {renderNavGroup('GROW', GROW_NAV)}
                 {renderNavGroup('INSIGHTS', INSIGHTS_NAV)}
                 {renderNavGroup('TEAM', TEAM_NAV)}
               </nav>
 
-              <div className="pt-3 border-t border-slate-200/80 flex items-center justify-between gap-2">
+              <div className="shrink-0 pt-3 pb-[max(0.25rem,env(safe-area-inset-bottom))] border-t border-slate-200/80 flex items-center justify-between gap-2">
                 <Link
                   href="/store"
                   onClick={() => setMobileNavOpen(false)}

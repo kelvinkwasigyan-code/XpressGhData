@@ -1093,12 +1093,12 @@ export function AdminConsoleClient() {
           />
           <aside
             aria-label="Admin Navigation Drawer"
-            className={`relative z-10 w-[300px] max-w-[85vw] h-svh flex flex-col border-r shadow-2xl overflow-y-auto ${
+            className={`relative z-10 w-[300px] max-w-[85vw] h-full flex flex-col border-r shadow-2xl overflow-hidden ${
               darkMode ? 'bg-[#0B1730] border-slate-800 text-slate-100' : 'bg-white border-slate-200 text-[#071B3A]'
             }`}
           >
             {/* Drawer Profile Header */}
-            <div className={`px-4 py-4 border-b flex items-center justify-between gap-3 ${darkMode ? 'border-slate-800' : 'border-slate-100'}`}>
+            <div className={`shrink-0 px-4 py-4 border-b flex items-center justify-between gap-3 ${darkMode ? 'border-slate-800' : 'border-slate-100'}`}>
               <div className="flex items-center gap-3 min-w-0">
                 {adminPhoto ? (
                   <img
@@ -1128,7 +1128,7 @@ export function AdminConsoleClient() {
               </button>
             </div>
 
-            <div className="p-3 space-y-5 flex-1">
+            <div className="p-3 space-y-5 flex-1 min-h-0 overflow-y-auto">
               {/* WORKSPACE */}
               <div>
                 <p className="px-3 mb-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">Workspace</p>
@@ -1307,7 +1307,7 @@ export function AdminConsoleClient() {
             </div>
 
             {/* Lock Session Footer */}
-            <div className={`p-3 border-t ${darkMode ? 'border-slate-800' : 'border-slate-100'}`}>
+            <div className={`shrink-0 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t ${darkMode ? 'border-slate-800' : 'border-slate-100'}`}>
               <button
                 type="button"
                 onClick={() => {
