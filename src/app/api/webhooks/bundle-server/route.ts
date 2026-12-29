@@ -37,7 +37,7 @@ export async function POST(request: Request) {
             event === 'order.refunded' ||
             rawDataStatus === 'failed' ||
             rawDataStatus === 'refunded'
-          ? 'REFUNDED'
+          ? 'ON HOLD'
           : null;
 
     let orderMeta: {

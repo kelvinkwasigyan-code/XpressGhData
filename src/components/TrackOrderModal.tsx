@@ -10,7 +10,6 @@ import {
   AlertTriangle,
   CheckCircle2,
   Clock,
-  RotateCcw,
   Download,
 } from 'lucide-react';
 import { formatGHS, generateReceiptHtml, type DataOrder } from '@/lib/store';
@@ -49,8 +48,6 @@ export function TrackOrderModal({ open, onClose, initialReference = '' }: TrackO
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [orders, setOrders] = useState<DataOrder[] | null>(null);
-  const [refundingRef, setRefundingRef] = useState<string | null>(null);
-  const [refundMessage, setRefundMessage] = useState<string | null>(null);
 
   if (!open) return null;
 
@@ -64,7 +61,6 @@ export function TrackOrderModal({ open, onClose, initialReference = '' }: TrackO
 
     setLoading(true);
     setError(null);
-    setRefundMessage(null);
     setOrders(null);
 
     try {
@@ -83,32 +79,6 @@ export function TrackOrderModal({ open, onClose, initialReference = '' }: TrackO
       setError('Failed to track order. Please try again.');
     } finally {
       setLoading(false);
-    }
-  }
-
-  async function handleRefund(reference: string) {
-    setRefundingRef(reference);
-    setRefundMessage(null);
-    setError(null);
-    try {
-      const res = await fetch('/api/orders/refund', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ reference }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || 'Could not submit your refund request. Please try again.');
-      } else if (data.order) {
-        setOrders((prev) =>
-          prev ? prev.map((o) => (o.reference === reference ? data.order : o)) : prev
-        );
-        setRefundMessage(`Refund requested for ${reference} to your Mobile Money.`);
-      }
-    } catch {
-      setError('Could not submit your refund request. Please try again.');
-    } finally {
-      setRefundingRef(null);
     }
   }
 
@@ -206,13 +176,6 @@ export function TrackOrderModal({ open, onClose, initialReference = '' }: TrackO
             </div>
           )}
 
-          {refundMessage && (
-            <div className="flex items-start gap-2 p-3 rounded-xl bg-[#16A34A]/10 border border-[#16A34A]/30 text-xs font-medium text-[#16A34A]">
-              <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
-              <span>{refundMessage}</span>
-            </div>
-          )}
-
           {orders !== null && orders.length === 0 && (
             <div className="p-6 text-center rounded-xl bg-[#F3F6FA] border border-slate-200">
               <p className="text-sm font-semibold text-slate-700">No orders found</p>
@@ -232,7 +195,6 @@ export function TrackOrderModal({ open, onClose, initialReference = '' }: TrackO
                   label: order.status,
                   classes: 'bg-slate-100 text-slate-700 border-slate-200',
                 };
-                const canRefund = order.status === 'ON HOLD';
                 return (
                   <div
                     key={order.id}
@@ -289,16 +251,10 @@ export function TrackOrderModal({ open, onClose, initialReference = '' }: TrackO
                         Download Receipt
                       </button>
 
-                      {canRefund && (
-                        <button
-                          type="button"
-                          disabled={refundingRef === order.reference}
-                          onClick={() => handleRefund(order.reference)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-semibold whitespace-nowrap transition-colors"
-                        >
-                          <RotateCcw className="w-3.5 h-3.5" />
-                          {refundingRef === order.reference ? 'Requesting...' : 'Request MoMo Refund'}
-                        </button>
+                      {order.status === 'ON HOLD' && (
+                        <span className="text-[11px] font-semibold text-amber-800">
+                          On Hold &bull; Our team is retrying delivery or processing your MoMo refund.
+                        </span>
                       )}
                     </div>
                   </div>

@@ -1733,6 +1733,24 @@ export function AdminConsoleClient() {
                             <strong className="text-sm text-[#071B3A]">{formatGHS(o.totalPaid)}</strong>
                           </div>
 
+                          {o.status === 'ON HOLD' && (
+                            <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 flex items-center justify-between gap-2 text-[11px] text-amber-900">
+                              <span className="font-semibold">Provider failed (stock refunded). Retry or refund customer.</span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                                    void navigator.clipboard.writeText(o.phone);
+                                  }
+                                  showToast('ok', `Copied ${o.phone} for MoMo refund`);
+                                }}
+                                className="px-2.5 py-1 rounded-full bg-white border border-amber-300 text-amber-900 font-bold whitespace-nowrap shrink-0"
+                              >
+                                Copy {o.phone}
+                              </button>
+                            </div>
+                          )}
+
                           <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100">
                             {canRetry && (
                               <button
@@ -1803,7 +1821,23 @@ export function AdminConsoleClient() {
                                   </p>
                                 </td>
                                 <td className="px-4 py-3">
-                                  <p className="font-mono font-semibold text-[#071B3A] slashed-zero">{o.phone}</p>
+                                  <div className="flex items-center gap-1.5">
+                                    <p className="font-mono font-semibold text-[#071B3A] slashed-zero">{o.phone}</p>
+                                    {o.status === 'ON HOLD' && (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                                            void navigator.clipboard.writeText(o.phone);
+                                          }
+                                          showToast('ok', `Copied ${o.phone} for MoMo refund`);
+                                        }}
+                                        className="px-2 py-0.5 rounded-full bg-amber-100 hover:bg-amber-200 text-amber-900 text-[10px] font-bold whitespace-nowrap"
+                                      >
+                                        Copy
+                                      </button>
+                                    )}
+                                  </div>
                                   <p className="text-[10px] text-slate-500 capitalize">
                                     {o.tier === 'agent' ? 'Agent Store' : 'Storefront'} &bull; {o.method}
                                   </p>
@@ -3928,6 +3962,31 @@ export function AdminConsoleClient() {
               </button>
             </div>
             <div className="p-6 space-y-3 text-xs">
+              {selectedOrderDetail.status === 'ON HOLD' && (
+                <div className="rounded-2xl bg-amber-50 border border-amber-200 p-3.5 space-y-2 text-amber-950">
+                  <p className="font-extrabold text-xs">
+                    Action Needed: Provider Failed (Stock Refunded to Admin)
+                  </p>
+                  <p className="text-[11px] leading-relaxed text-amber-900">
+                    Retry dispatch below, or copy the customer&apos;s number to send{' '}
+                    <strong className="slashed-zero">{formatGHS(selectedOrderDetail.totalPaid)}</strong> via MoMo, then tap{' '}
+                    <strong>Customer Refunded</strong>.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                        void navigator.clipboard.writeText(selectedOrderDetail.phone);
+                      }
+                      showToast('ok', `Copied ${selectedOrderDetail.phone} for MoMo refund`);
+                    }}
+                    className="px-3 py-1.5 rounded-full bg-white border border-amber-300 text-amber-950 text-[11px] font-bold whitespace-nowrap"
+                  >
+                    Copy Customer Number ({selectedOrderDetail.phone})
+                  </button>
+                </div>
+              )}
+
               {[
                 { label: 'Bundle', value: selectedOrderDetail.bundleTitle },
                 { label: 'Recipient', value: selectedOrderDetail.phone },
@@ -3943,7 +4002,23 @@ export function AdminConsoleClient() {
               ].map((row) => (
                 <div key={row.label} className="flex items-center justify-between gap-3 py-1.5 border-b border-slate-100">
                   <span className="text-slate-500 font-semibold">{row.label}</span>
-                  <span className="font-bold text-[#071B3A] text-right slashed-zero">{row.value}</span>
+                  <div className="flex items-center gap-2">
+                    <span className="font-bold text-[#071B3A] text-right slashed-zero">{row.value}</span>
+                    {row.label === 'Recipient' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                            void navigator.clipboard.writeText(selectedOrderDetail.phone);
+                          }
+                          showToast('ok', `Copied ${selectedOrderDetail.phone}`);
+                        }}
+                        className="px-2 py-0.5 rounded-full bg-[#F3F6FA] hover:bg-slate-200 text-[#071B3A] text-[10px] font-bold whitespace-nowrap"
+                      >
+                        Copy
+                      </button>
+                    )}
+                  </div>
                 </div>
               ))}
 
@@ -3978,7 +4053,7 @@ export function AdminConsoleClient() {
                   onClick={() => void runOrderAction(selectedOrderDetail, 'refund_wallet')}
                   className="py-2.5 px-3 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 font-bold whitespace-nowrap disabled:opacity-50"
                 >
-                  Mark Refunded
+                  Mark Customer Refunded
                 </button>
               </div>
             </div>

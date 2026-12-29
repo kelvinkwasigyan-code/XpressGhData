@@ -45,8 +45,9 @@ export async function syncProcessingOrdersWithBundleServer<
             nextStatus = 'PROCESSING';
           }
         } else if (remoteStatus === 'FAILED' || remoteStatus === 'REFUNDED' || remoteStatus === 'CANCELLED') {
-          if (String(order.status).toUpperCase() !== 'DELIVERED') {
-            nextStatus = 'REFUNDED';
+          // Provider refunded admin's stock wallet, NOT the customer — hold for admin retry or manual customer refund
+          if (String(order.status).toUpperCase() !== 'DELIVERED' && String(order.status).toUpperCase() !== 'REFUNDED') {
+            nextStatus = 'ON HOLD';
           }
         }
 
