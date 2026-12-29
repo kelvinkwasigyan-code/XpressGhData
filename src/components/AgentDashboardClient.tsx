@@ -92,6 +92,7 @@ const SAMPLE_CUSTOMERS: {
 
 export function AgentDashboardClient() {
   const router = useRouter();
+  const [authVerified, setAuthVerified] = useState(false);
   const [activeSection, setActiveSection] = useState<NavSectionId>('dashboard');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [catalogBundles, setCatalogBundles] = useState(BUNDLES);
@@ -130,27 +131,14 @@ export function AgentDashboardClient() {
     let mounted = true;
     async function loadUser() {
       try {
-        const rawLocal = window.localStorage.getItem('xdg_agent_store_profile');
-        if (rawLocal && mounted) {
-          const parsed = JSON.parse(rawLocal);
-          if (parsed.fullName) setAgentName(String(parsed.fullName));
-          if (parsed.storeName) setStoreName(String(parsed.storeName));
-          if (parsed.storeDescription) setStoreDescription(String(parsed.storeDescription));
-          if (parsed.storeLogo) setStoreLogo(String(parsed.storeLogo));
-          if (parsed.dailyOrdersTarget) setDailyOrdersTarget(String(parsed.dailyOrdersTarget));
-          if (parsed.supportWhatsapp) setSupportWhatsapp(String(parsed.supportWhatsapp));
-          if (parsed.momoPayout) setWithdrawPhone(String(parsed.momoPayout));
-          if (parsed.region) setRegion(String(parsed.region));
-          if (parsed.email) setAgentEmail(String(parsed.email));
-        }
-      } catch {
-        // ignore localStorage parse errors
-      }
-
-      try {
         const supabase = createClient();
         const { data } = await supabase.auth.getUser();
-        if (!mounted || !data.user) return;
+        if (!mounted) return;
+        if (!data?.user) {
+          router.replace('/agent');
+          return;
+        }
+        setAuthVerified(true);
         const meta = data.user.user_metadata || {};
         if (meta.full_name) setAgentName(String(meta.full_name));
         if (meta.store_name) setStoreName(String(meta.store_name));
@@ -161,14 +149,32 @@ export function AgentDashboardClient() {
         if (meta.region) setRegion(String(meta.region));
         if (data.user.email) setAgentEmail(data.user.email);
       } catch {
-        // Fallback when Supabase session is not active
+        if (mounted) router.replace('/agent');
+        return;
+      }
+
+      try {
+        const rawLocal = window.localStorage.getItem('xdg_agent_store_profile');
+        if (rawLocal && mounted) {
+          const parsed = JSON.parse(rawLocal);
+          if (parsed.fullName) setAgentName((prev) => (prev === 'Agent Partner' ? String(parsed.fullName) : prev));
+          if (parsed.storeName) setStoreName((prev) => (prev === 'My Data Store' ? String(parsed.storeName) : prev));
+          if (parsed.storeDescription) setStoreDescription(String(parsed.storeDescription));
+          if (parsed.storeLogo) setStoreLogo(String(parsed.storeLogo));
+          if (parsed.dailyOrdersTarget) setDailyOrdersTarget(String(parsed.dailyOrdersTarget));
+          if (parsed.supportWhatsapp) setSupportWhatsapp(String(parsed.supportWhatsapp));
+          if (parsed.momoPayout) setWithdrawPhone(String(parsed.momoPayout));
+          if (parsed.region) setRegion(String(parsed.region));
+        }
+      } catch {
+        // ignore localStorage parse errors
       }
     }
     void loadUser();
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [router]);
 
   const [savedSlug, setSavedSlug] = useState<string | null>(null);
   const [slugInput, setSlugInput] = useState('');
@@ -393,6 +399,15 @@ export function AgentDashboardClient() {
             </button>
           );
         })}
+      </div>
+    );
+  }
+  if (!authVerified) {
+    return (
+      <div className="min-h-svh bg-[#F3F6FA] text-[#071B3A] flex items-center justify-center p-4">
+        <div className="rounded-[24px] bg-white border border-slate-200/80 px-6 py-5 shadow-sm text-sm font-bold text-[#071B3A]">
+          Verifying your agent session...
+        </div>
       </div>
     );
   }

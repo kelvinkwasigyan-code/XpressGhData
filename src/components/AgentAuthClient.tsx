@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
@@ -54,8 +54,27 @@ export function AgentAuthClient() {
 
   const [submitting, setSubmitting] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [hasActiveSession, setHasActiveSession] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    try {
+      const supabase = createClient();
+      supabase.auth
+        .getUser()
+        .then(({ data }) => {
+          if (active && data?.user) setHasActiveSession(true);
+        })
+        .catch(() => null);
+    } catch {
+      // ignore
+    }
+    return () => {
+      active = false;
+    };
+  }, []);
 
   async function handleGoogleAuth() {
     setError(null);
@@ -585,16 +604,18 @@ export function AgentAuthClient() {
           </div>
         </form>
 
-        <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-          <span>Already signed in?</span>
-          <Link
-            href="/agent/dashboard"
-            className="font-bold text-[#1677FF] hover:text-[#145DA0] inline-flex items-center gap-1 whitespace-nowrap"
-          >
-            Open Seller Dashboard
-            <ArrowRight className="w-3.5 h-3.5" />
-          </Link>
-        </div>
+        {hasActiveSession && (
+          <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+            <span>Already signed in?</span>
+            <Link
+              href="/agent/dashboard"
+              className="font-bold text-[#1677FF] hover:text-[#145DA0] inline-flex items-center gap-1 whitespace-nowrap"
+            >
+              Open Seller Dashboard
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+        )}
       </div>
     </div>
   );
