@@ -8,6 +8,12 @@ export const metadata: Metadata = {
   title: 'Buy Data & Digital Services | XpressDataGH',
   description:
     'Buy MTN, Telecel, and AirtelTigo data bundles, Mashup, Bulk SMS, Airtime, WAEC/BECE checkers, TV subscriptions, and gift cards 24/7.',
+  openGraph: {
+    title: 'Buy Data & Digital Services | XpressDataGH',
+    description:
+      'Buy MTN, Telecel, and AirtelTigo data bundles, Mashup, Bulk SMS, Airtime, WAEC/BECE checkers, TV subscriptions, and gift cards 24/7.',
+    images: ['/logo.jpg'],
+  },
 };
 
 export default async function BuyPage() {

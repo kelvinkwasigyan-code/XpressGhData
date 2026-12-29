@@ -36,12 +36,6 @@ export const metadata: Metadata = {
     shortcut: '/icon-store.png',
     apple: '/icon-store.png',
   },
-  openGraph: {
-    title: 'XpressDataGH | Automated Telecom & Digital Store',
-    description:
-      'Instant guest checkout & discounted Agent rates with Paystack, MTN MoMo, and automated receipt download.',
-    images: ['/logo.jpg'],
-  },
 };
 
 export default function RootLayout({

@@ -10,9 +10,23 @@ type Props = {
   params: Promise<{ slug: string }>;
 };
 
+function slugifyStore(input: string): string {
+  return input
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48);
+}
+
 async function loadAgentStore(slug: string) {
   if (!isSupabaseAdminConfigured()) return null;
-  const clean = slug.toLowerCase().trim();
+  let clean = '';
+  try {
+    clean = decodeURIComponent(slug).toLowerCase().trim();
+  } catch {
+    clean = slug.toLowerCase().trim();
+  }
   if (!clean) return null;
   try {
     const admin = createAdminClient();
@@ -20,34 +34,61 @@ async function loadAgentStore(slug: string) {
       .from('agent_stores')
       .select('agent_id, store_slug, store_name, store_logo, support_whatsapp, custom_prices, is_active')
       .eq('store_slug', clean)
-      .eq('is_active', true)
       .maybeSingle();
-    if (error && /(store_logo|support_whatsapp)/i.test(error.message)) {
+
+    if (error) {
       const retry = await admin
         .from('agent_stores')
-        .select('agent_id, store_slug, store_name, store_logo, custom_prices, is_active')
+        .select('agent_id, store_slug, store_name, custom_prices, is_active')
         .eq('store_slug', clean)
-        .eq('is_active', true)
         .maybeSingle();
-      if (!retry.data) return null;
-      const { data: userRes } = await admin.auth.admin.getUserById(String(retry.data.agent_id)).catch(() => ({ data: null }));
-      const meta = (userRes?.user?.user_metadata || {}) as Record<string, unknown>;
-      return {
-        ...retry.data,
-        store_logo: retry.data.store_logo || (typeof meta.store_logo === 'string' ? meta.store_logo : null),
-        support_whatsapp: typeof meta.support_whatsapp === 'string' ? meta.support_whatsapp : null,
-      };
+      if (retry.data) {
+        if (retry.data.is_active === false) return null;
+        const { data: userRes } = await admin.auth.admin.getUserById(String(retry.data.agent_id)).catch(() => ({ data: null }));
+        const meta = (userRes?.user?.user_metadata || {}) as Record<string, unknown>;
+        return {
+          ...retry.data,
+          store_logo: typeof meta.store_logo === 'string' ? meta.store_logo : null,
+          support_whatsapp: typeof meta.support_whatsapp === 'string' ? meta.support_whatsapp : null,
+        };
+      }
     }
-    if (data && (!data.support_whatsapp || !data.store_logo) && data.agent_id) {
-      const { data: userRes } = await admin.auth.admin.getUserById(String(data.agent_id)).catch(() => ({ data: null }));
-      const meta = (userRes?.user?.user_metadata || {}) as Record<string, unknown>;
-      return {
-        ...data,
-        store_logo: data.store_logo || (typeof meta.store_logo === 'string' ? meta.store_logo : null),
-        support_whatsapp: data.support_whatsapp || (typeof meta.support_whatsapp === 'string' ? meta.support_whatsapp : null),
-      };
+
+    if (data) {
+      if (data.is_active === false) return null;
+      if ((!data.support_whatsapp || !data.store_logo) && data.agent_id) {
+        const { data: userRes } = await admin.auth.admin.getUserById(String(data.agent_id)).catch(() => ({ data: null }));
+        const meta = (userRes?.user?.user_metadata || {}) as Record<string, unknown>;
+        return {
+          ...data,
+          store_logo: data.store_logo || (typeof meta.store_logo === 'string' ? meta.store_logo : null),
+          support_whatsapp: data.support_whatsapp || (typeof meta.support_whatsapp === 'string' ? meta.support_whatsapp : null),
+        };
+      }
+      return data;
     }
-    return data ?? null;
+
+    // Fallback: check auth.users in case agent registered but hasn't opened dashboard yet to create agent_stores row
+    const { data: listRes } = await admin.auth.admin.listUsers({ page: 1, perPage: 200 }).catch(() => ({ data: null }));
+    const users = Array.isArray(listRes?.users) ? listRes.users : [];
+    for (const u of users) {
+      const meta = (u.user_metadata || {}) as Record<string, unknown>;
+      const metaSlug = typeof meta.store_slug === 'string' ? meta.store_slug.toLowerCase().trim() : '';
+      const metaName = typeof meta.store_name === 'string' ? meta.store_name.trim() : '';
+      const derivedSlug = metaSlug || (metaName ? slugifyStore(metaName) : '');
+      if (derivedSlug && derivedSlug === clean) {
+        return {
+          agent_id: u.id,
+          store_slug: derivedSlug,
+          store_name: metaName || derivedSlug,
+          store_logo: typeof meta.store_logo === 'string' ? meta.store_logo : null,
+          support_whatsapp: typeof meta.support_whatsapp === 'string' ? meta.support_whatsapp : null,
+          custom_prices: {},
+          is_active: true,
+        };
+      }
+    }
+    return null;
   } catch {
     return null;
   }
@@ -58,30 +99,25 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const store = await loadAgentStore(slug);
   if (!store) {
     return {
-      title: 'Agent Store Not Found | XpressDataGH',
+      title: 'Store Not Found',
+      description: '',
       robots: { index: false, follow: false },
+      openGraph: null,
+      twitter: null,
     };
   }
   const logoUrl = `/api/agent/store/logo/${store.store_slug}`;
   return {
-    title: `${store.store_name} | Instant Data & Digital Store`,
+    title: store.store_name,
     description: `Buy MTN, Telecel, and AirtelTigo data bundles 24/7 from ${store.store_name}.`,
+    robots: { index: false, follow: false },
     icons: {
       icon: logoUrl,
       shortcut: logoUrl,
       apple: logoUrl,
     },
-    openGraph: {
-      title: `${store.store_name} | Instant Data Store`,
-      description: `Buy MTN, Telecel, and AirtelTigo data bundles 24/7 from ${store.store_name}.`,
-      images: [logoUrl],
-    },
-    twitter: {
-      card: 'summary',
-      title: `${store.store_name} | Instant Data Store`,
-      description: `Buy MTN, Telecel, and AirtelTigo data bundles 24/7 from ${store.store_name}.`,
-      images: [logoUrl],
-    },
+    openGraph: null,
+    twitter: null,
   };
 }
 

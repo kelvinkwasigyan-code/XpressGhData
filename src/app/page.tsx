@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
 import { HomeHeroCarousel } from '@/components/HomeHeroCarousel';
@@ -22,6 +23,18 @@ import { BRAND_INFO, formatGHS } from '@/lib/store';
 import { getMergedCatalogBundles } from '@/lib/catalog';
 
 export const dynamic = 'force-dynamic';
+
+export const metadata: Metadata = {
+  title: 'XpressDataGH | Instant Data Bundles & Digital Services',
+  description:
+    'Buy MTN, Telecel, and AirtelTigo non-expiry & 90-day data bundles, Mashup, Bulk SMS, Airtime, WAEC/BECE checkers, and TV subscriptions 24/7 in Ghana.',
+  openGraph: {
+    title: 'XpressDataGH | Automated Telecom & Digital Store',
+    description:
+      'Instant guest checkout & discounted Agent rates with Paystack, MTN MoMo, and automated receipt download.',
+    images: ['/logo.jpg'],
+  },
+};
 
 const HOME_NETWORK_PACKAGES = [
   {

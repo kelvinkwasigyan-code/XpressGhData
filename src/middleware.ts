@@ -17,7 +17,10 @@ export function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
-  const subdomain = hostHeader.slice(0, -(ROOT_DOMAIN.length + 1));
+  let subdomain = hostHeader.slice(0, -(ROOT_DOMAIN.length + 1));
+  if (subdomain.startsWith('www.')) {
+    subdomain = subdomain.slice(4);
+  }
   if (!subdomain || subdomain.includes('.') || RESERVED_SUBDOMAINS.has(subdomain)) {
     return NextResponse.next();
   }
