@@ -1905,7 +1905,7 @@ export function AdminConsoleClient() {
                   <h2 className="text-base font-extrabold text-[#071B3A]">Storefront &amp; Agent Pricing</h2>
                   <p className="text-xs text-slate-500">
                     {pricingUnlocked
-                      ? 'Pricing unlocked â€” edit storefront or agent prices below.'
+                      ? 'Pricing unlocked — edit storefront or agent prices below.'
                       : 'Prices are locked. Enter admin password to unlock editing.'}
                   </p>
                 </div>

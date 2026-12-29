@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 
-const DAILY_ORDER_TIERS = ['10â€“25', '50', '100', '250+'] as const;
+const DAILY_ORDER_TIERS = ['10-25', '50', '100', '250+'] as const;
 const GHANA_REGIONS = [
   'Greater Accra',
   'Ashanti',
@@ -103,7 +103,7 @@ export function AgentAuthClient() {
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-|-$/g, '');
-    return `/${base || 'kwesi-gyan-store'}`;
+    return base || 'kwesi-gyan-store';
   }, [storeName, fullName]);
 
   function handleLogoUpload(e: React.ChangeEvent<HTMLInputElement>) {
@@ -389,7 +389,7 @@ export function AgentAuthClient() {
                     required
                   />
                   <p className="text-[11px] text-slate-400 mt-1 truncate slashed-zero">
-                    Store link: xpressdatagh.com{previewSlug}
+                    Store link: {previewSlug}.xpressdatagh.com
                   </p>
                 </div>
               </div>
@@ -412,7 +412,7 @@ export function AgentAuthClient() {
                 <label className="block text-xs font-semibold text-slate-600 mb-1.5">
                   Estimated Orders You Can Sell Per Day
                 </label>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <div className="rounded-2xl bg-[#F3F6FA] border border-slate-200/90 p-1.5 grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                   {DAILY_ORDER_TIERS.map((tierOpt) => {
                     const active = dailyOrdersTarget === tierOpt;
                     return (
@@ -420,10 +420,10 @@ export function AgentAuthClient() {
                         key={tierOpt}
                         type="button"
                         onClick={() => setDailyOrdersTarget(tierOpt)}
-                        className={`py-2 px-2 rounded-xl border text-xs font-bold whitespace-nowrap transition-all slashed-zero ${
+                        className={`py-2 px-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all slashed-zero ${
                           active
-                            ? 'bg-[#071B3A] text-white border-[#071B3A] shadow-xs'
-                            : 'bg-[#F3F6FA] text-slate-700 border-slate-200/90 hover:border-[#1677FF]/40'
+                            ? 'bg-[#071B3A] text-white shadow-xs'
+                            : 'bg-transparent text-slate-700 hover:bg-white/80'
                         }`}
                       >
                         {tierOpt} / day

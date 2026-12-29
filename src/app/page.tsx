@@ -438,7 +438,7 @@ export default async function HomePage() {
 
         <div className="rounded-2xl bg-[#071B3A] text-white px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
           <p className="text-slate-200 font-medium">
-            Orders are never lost â€” track live progress anytime with your phone number or reference.
+            Orders are never lost — track live progress anytime with your phone number or reference.
             Failed orders are refunded automatically.
           </p>
           <div className="flex items-center gap-3 shrink-0 font-bold">
