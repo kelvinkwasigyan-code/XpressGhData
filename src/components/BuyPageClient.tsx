@@ -605,7 +605,9 @@ export function BuyPageClient({
                       {DATA_NETWORKS.find((n) => n.key === selectedNetwork)?.label} &mdash; Temporarily Unavailable
                     </p>
                     <p className="text-xs font-medium text-amber-800 mt-0.5">
-                      {visibleBundles[0]?.restockLabel || 'Temporarily paused for quick restocking. Orders will resume shortly.'}
+                      {visibleBundles[0]?.lockReason ||
+                        visibleBundles[0]?.restockLabel ||
+                        'Temporarily paused for quick restocking. Orders will resume shortly.'}
                     </p>
                   </div>
                 </div>
@@ -626,18 +628,18 @@ export function BuyPageClient({
                     onClick={() => {
                       if (!bundle.outOfStock) setSheetBundle(bundle);
                     }}
-                    className={`relative p-4 rounded-[20px] border text-left transition-all duration-200 ease-out flex flex-col justify-between gap-3 ${theme.card} ${
+                    className={`relative overflow-hidden min-w-0 p-4 rounded-[20px] border text-left transition-all duration-200 ease-out flex flex-col justify-between gap-3 ${theme.card} ${
                       bundle.outOfStock
                         ? 'opacity-70 cursor-not-allowed'
                         : 'hover:-translate-y-0.5 active:scale-[0.98]'
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className={`text-[11px] font-extrabold uppercase tracking-wide ${theme.label}`}>
+                    <div className="flex items-center justify-between gap-2 min-w-0">
+                      <span className={`text-[11px] font-extrabold uppercase tracking-wide shrink-0 ${theme.label}`}>
                         {bundle.networkLabel}
                       </span>
-                      <span className={`text-[11px] font-semibold whitespace-nowrap ${theme.subtext}`}>
-                        {bundle.outOfStock ? (bundle.restockLabel || 'Now Restocking...') : bundle.validity}
+                      <span className={`text-[11px] font-semibold truncate whitespace-nowrap ${theme.subtext}`}>
+                        {bundle.outOfStock ? 'Paused' : bundle.validity}
                       </span>
                     </div>
 
@@ -652,8 +654,8 @@ export function BuyPageClient({
                         {formatGHS(price)}
                       </span>
                       {bundle.outOfStock && (
-                        <span className="px-2 py-0.5 rounded-full bg-black/20 text-[10px] font-bold whitespace-nowrap">
-                          {bundle.restockLabel || 'Now Restocking...'}
+                        <span className="px-2 py-0.5 rounded-full bg-black/20 text-[10px] font-bold whitespace-nowrap shrink-0">
+                          Paused
                         </span>
                       )}
                     </div>

@@ -28,6 +28,7 @@ export interface DataBundle {
   image?: string;
   outOfStock?: boolean;
   restockLabel?: string;
+  lockReason?: string;
 }
 
 export interface DataOrder {

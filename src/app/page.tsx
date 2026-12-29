@@ -124,8 +124,8 @@ export default async function HomePage() {
                   </div>
 
                   {items.length > 0 && items.every((b) => b.outOfStock) ? (
-                    <span className="w-full inline-flex items-center justify-center py-2 px-2 sm:py-2.5 sm:px-4 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[10px] sm:text-xs font-bold whitespace-nowrap">
-                      {items[0]?.restockLabel || 'Now Restocking...'}
+                    <span className="w-full inline-flex items-center justify-center py-2 px-2 sm:py-2.5 sm:px-4 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[10px] sm:text-xs font-bold whitespace-nowrap overflow-hidden truncate">
+                      Paused
                     </span>
                   ) : (
                     <Link

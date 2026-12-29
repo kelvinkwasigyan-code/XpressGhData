@@ -1,4 +1,4 @@
-﻿import { BUNDLES, type DataBundle } from '@/lib/store';
+import { BUNDLES, type DataBundle } from '@/lib/store';
 import { bsFetchNetworkStatus } from '@/lib/bundle-server';
 import {
   createAdminClient,
@@ -185,7 +185,8 @@ export async function getMergedCatalogBundles(options?: {
       promoPrice: ov && ov.promoPrice !== undefined ? ov.promoPrice : base.promoPrice,
       isActive,
       outOfStock,
-      restockLabel: providerLocked ? providerReason : outOfStock ? label : undefined,
+      restockLabel: providerLocked ? 'Paused' : outOfStock ? label : undefined,
+      lockReason: providerLocked ? providerReason : undefined,
     };
   });
 
