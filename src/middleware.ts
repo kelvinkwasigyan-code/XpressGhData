@@ -1,4 +1,4 @@
-﻿import { NextResponse, type NextRequest } from 'next/server';
+import { NextResponse, type NextRequest } from 'next/server';
 
 const ROOT_DOMAIN = 'xpressdatagh.com';
 const RESERVED_SUBDOMAINS = new Set([
