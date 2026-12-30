@@ -27,7 +27,7 @@ import {
   X,
   ExternalLink,
 } from 'lucide-react';
-import { BUNDLES, BRAND_INFO, formatGHS } from '@/lib/store';
+import { BUNDLES, BRAND_INFO, formatGHS, type DataBundle } from '@/lib/store';
 import { createClient } from '@/lib/supabase/client';
 import { useLockBodyScroll } from '@/lib/useLockBodyScroll';
 
@@ -90,12 +90,14 @@ const SAMPLE_CUSTOMERS: {
   lastOrder: string;
 }[] = [];
 
-export function AgentDashboardClient() {
+export function AgentDashboardClient({ initialBundles }: { initialBundles?: DataBundle[] } = {}) {
   const router = useRouter();
   const [authVerified, setAuthVerified] = useState(false);
   const [activeSection, setActiveSection] = useState<NavSectionId>('dashboard');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [catalogBundles, setCatalogBundles] = useState(BUNDLES);
+  const [catalogBundles, setCatalogBundles] = useState<DataBundle[]>(
+    initialBundles && initialBundles.length > 0 ? initialBundles : BUNDLES
+  );
 
   useLockBodyScroll(mobileNavOpen);
   const [agentName, setAgentName] = useState('Agent Partner');
@@ -1092,7 +1094,7 @@ export function AgentDashboardClient() {
                             {b.networkLabel} &bull; {b.volumeLabel}
                           </p>
                           <p className="text-[11px] text-slate-500">
-                            Cost: <strong className="text-[#1677FF] slashed-zero">{formatGHS(b.agentPrice)}</strong>
+                            Agent Price: <strong className="text-[#1677FF] slashed-zero">{formatGHS(b.agentPrice)}</strong>
                           </p>
                         </div>
                         <span
@@ -1166,7 +1168,7 @@ export function AgentDashboardClient() {
                     <tr className="border-b border-slate-200 text-slate-400 uppercase text-[10px]">
                       <th className="py-2 pr-3">Network</th>
                       <th className="py-2 pr-3">Bundle</th>
-                      <th className="py-2 pr-3">Agent Cost</th>
+                      <th className="py-2 pr-3">Agent Price</th>
                       <th className="py-2 pr-3">Your Selling Price (GHS)</th>
                       <th className="py-2">Your Profit</th>
                     </tr>
@@ -1263,7 +1265,7 @@ export function AgentDashboardClient() {
             <div className="rounded-[24px] bg-white border border-slate-200/80 p-6 space-y-4 animate-tab-enter">
               <h2 className="text-lg font-extrabold text-[#071B3A]">Result Checkers (WAEC / BECE)</h2>
               <p className="text-xs sm:text-sm text-slate-600">
-                Purchase instant WAEC &amp; BECE result checker PINs at agent wholesale rates.
+                Purchase instant WAEC &amp; BECE result checker PINs at discounted agent rates.
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {checkerProducts.map((c) => (
@@ -1581,7 +1583,7 @@ export function AgentDashboardClient() {
                   <p className="text-xl font-extrabold mt-1 slashed-zero">{formatGHS(totalSales)}</p>
                 </div>
                 <div className="rounded-2xl bg-[#F3F6FA] p-4">
-                  <p className="text-[11px] text-slate-500 uppercase font-bold">Wholesale Cost</p>
+                  <p className="text-[11px] text-slate-500 uppercase font-bold">Base Agent Cost</p>
                   <p className="text-xl font-extrabold mt-1 slashed-zero">
                     {formatGHS(Math.max(0, totalSales - netProfit))}
                   </p>
