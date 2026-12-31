@@ -80,28 +80,33 @@ async function callConfiguredAiProvider(systemPrompt: string, messages: ChatMess
   const customKey = (process.env.AI_API_KEY || '').trim();
 
   if (geminiKey) {
-    const model = (process.env.GEMINI_MODEL || 'gemini-2.0-flash').trim();
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(geminiKey)}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: systemPrompt }] },
-          contents: messages.map((m) => ({
-            role: m.role === 'assistant' ? 'model' : 'user',
-            parts: [{ text: m.content }],
-          })),
-          generationConfig: { temperature: 0.4, maxOutputTokens: 450 },
-        }),
-      }
+    const preferred = (process.env.GEMINI_MODEL || '').trim();
+    const models = Array.from(
+      new Set([preferred, 'gemini-3.5-flash-lite', 'gemini-3.8-flash'].filter(Boolean))
     );
-    if (res.ok) {
-      const json = (await res.json()) as {
-        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-      };
-      const text = json?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-      if (text) return text;
+    for (const model of models) {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(geminiKey)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            contents: messages.map((m) => ({
+              role: m.role === 'assistant' ? 'model' : 'user',
+              parts: [{ text: m.content }],
+            })),
+            generationConfig: { temperature: 0.4, maxOutputTokens: 450 },
+          }),
+        }
+      );
+      if (res.ok) {
+        const json = (await res.json()) as {
+          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+        };
+        const text = json?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+        if (text) return text;
+      }
     }
   }
 
