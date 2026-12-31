@@ -1,0 +1,240 @@
+﻿'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import { usePathname } from 'next/navigation';
+import { Bot, Send, Sparkles, X } from 'lucide-react';
+import { isAgentSubdomainHost } from '@/lib/domain';
+import { useLockBodyScroll } from '@/lib/useLockBodyScroll';
+
+type Msg = {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+};
+
+const QUICK_PROMPTS = [
+  'Track my order',
+  'Why is a network locked?',
+  'Delivery time',
+  'Become an agent',
+];
+
+export function SupportBotWidget() {
+  const pathname = usePathname();
+  const isAdmin = Boolean(pathname?.toLowerCase().startsWith('/dagodzoisxpressdataghadmin'));
+  const isAgentDashboard = Boolean(pathname?.startsWith('/agent/dashboard'));
+  const isAgentStorePath = Boolean(pathname?.startsWith('/s/'));
+
+  const [open, setOpen] = useState(false);
+  const [brandLabel, setBrandLabel] = useState('XpressDataGH');
+  const [messages, setMessages] = useState<Msg[]>([
+    {
+      id: 'welcome',
+      role: 'assistant',
+      content:
+        'Hi! I am your 24/7 AI Support Assistant. Send your order reference (XDG-...) or phone number to track an order, or ask me anything.',
+    },
+  ]);
+  const [input, setInput] = useState('');
+  const [sending, setSending] = useState(false);
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  useLockBodyScroll(open);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (isAgentSubdomainHost(window.location.hostname) || isAgentStorePath) {
+      const cleanTitle = (document.title || '').split('|')[0].trim();
+      setBrandLabel(cleanTitle || 'Store Support');
+    } else {
+      setBrandLabel('XpressDataGH');
+    }
+  }, [pathname, isAgentStorePath]);
+
+  useEffect(() => {
+    if (open && scrollRef.current) {
+      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+    }
+  }, [messages, open, sending]);
+
+  if (isAdmin) return null;
+
+  async function sendMessage(text: string) {
+    const trimmed = text.trim();
+    if (!trimmed || sending) return;
+
+    const userMsg: Msg = {
+      id: `u-${Date.now()}`,
+      role: 'user',
+      content: trimmed,
+    };
+    const nextHistory = [...messages, userMsg];
+    setMessages(nextHistory);
+    setInput('');
+    setSending(true);
+
+    try {
+      const res = await fetch('/api/support/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          storeName: brandLabel,
+          messages: nextHistory
+            .filter((m) => m.id !== 'welcome')
+            .map((m) => ({ role: m.role, content: m.content })),
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { reply?: string };
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `a-${Date.now()}`,
+          role: 'assistant',
+          content:
+            data.reply ||
+            'Sorry, I could not process that right now. Please try again in a moment.',
+        },
+      ]);
+    } catch {
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `a-${Date.now()}`,
+          role: 'assistant',
+          content: 'Network error. Please check your connection and try again.',
+        },
+      ]);
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <>
+      {!open && (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          aria-label="Open AI Support Chat"
+          className={`fixed left-4 z-40 inline-flex items-center gap-2 h-11 px-3.5 rounded-full bg-[#071B3A] hover:bg-[#145DA0] text-white text-xs font-bold shadow-[0_12px_28px_rgba(7,27,58,0.28)] ring-1 ring-white/15 transition-transform hover:scale-[1.03] active:scale-[0.97] whitespace-nowrap ${
+            isAgentDashboard ? 'bottom-20 md:bottom-4' : 'bottom-4'
+          }`}
+        >
+          <span className="w-6 h-6 rounded-full bg-[#1677FF] flex items-center justify-center shrink-0">
+            <Sparkles className="w-3.5 h-3.5 text-white" />
+          </span>
+          <span>AI Support</span>
+        </button>
+      )}
+
+      {open && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`${brandLabel} AI Support`}
+          className="fixed inset-0 z-50 flex items-end sm:items-end justify-start sm:p-4 bg-[#071B3A]/45 backdrop-blur-xs"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setOpen(false);
+          }}
+        >
+          <div className="w-full sm:max-w-[380px] h-[85svh] sm:h-[520px] rounded-t-[26px] sm:rounded-[26px] bg-white border border-slate-200/90 shadow-[0_24px_64px_rgba(7,27,58,0.28)] flex flex-col overflow-hidden animate-[sheetSlideUp_0.28s_cubic-bezier(0.22,1,0.36,1)_both]">
+            {/* Header */}
+            <div className="shrink-0 px-4 py-3.5 bg-[#071B3A] text-white flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-9 h-9 rounded-2xl bg-[#1677FF] flex items-center justify-center shrink-0">
+                  <Bot className="w-5 h-5 text-white" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-sm font-extrabold truncate">{brandLabel} AI</p>
+                  <p className="text-[11px] text-[#00D9FF] font-semibold flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#16A34A]" />
+                    24/7 Instant Support
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                aria-label="Close AI Support"
+                className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Messages */}
+            <div
+              ref={scrollRef}
+              className="flex-1 min-h-0 overflow-y-auto p-3.5 space-y-3 bg-[#F3F6FA]"
+            >
+              {messages.map((m) => (
+                <div
+                  key={m.id}
+                  className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}
+                >
+                  <div
+                    className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed whitespace-pre-wrap break-words slashed-zero ${
+                      m.role === 'user'
+                        ? 'bg-[#1677FF] text-white rounded-br-sm font-medium'
+                        : 'bg-white text-[#071B3A] border border-slate-200/80 rounded-bl-sm shadow-2xs'
+                    }`}
+                  >
+                    {m.content}
+                  </div>
+                </div>
+              ))}
+
+              {sending && (
+                <div className="flex justify-start">
+                  <div className="rounded-2xl rounded-bl-sm bg-white border border-slate-200/80 px-3.5 py-2.5 text-xs text-slate-500 font-medium">
+                    Checking live store status...
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Quick Prompts */}
+            <div className="shrink-0 px-3 py-2 bg-white border-t border-slate-100 flex items-center gap-1.5 overflow-x-auto">
+              {QUICK_PROMPTS.map((q) => (
+                <button
+                  key={q}
+                  type="button"
+                  disabled={sending}
+                  onClick={() => void sendMessage(q)}
+                  className="px-2.5 py-1 rounded-full bg-[#F3F6FA] hover:bg-slate-200/80 text-[#071B3A] text-[11px] font-semibold whitespace-nowrap shrink-0 transition-colors"
+                >
+                  {q}
+                </button>
+              ))}
+            </div>
+
+            {/* Input */}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void sendMessage(input);
+              }}
+              className="shrink-0 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-white border-t border-slate-200/80 flex items-center gap-2"
+            >
+              <input
+                type="text"
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                placeholder="Ask a question or paste XDG-... ref"
+                className="flex-1 min-w-0 h-10 px-3.5 rounded-full bg-[#F3F6FA] border border-slate-200 text-xs text-[#071B3A] placeholder:text-slate-400 slashed-zero"
+              />
+              <button
+                type="submit"
+                disabled={!input.trim() || sending}
+                aria-label="Send message"
+                className="w-10 h-10 rounded-full bg-[#1677FF] hover:bg-[#145DA0] disabled:opacity-45 text-white flex items-center justify-center shrink-0 transition-colors"
+              >
+                <Send className="w-4 h-4" />
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
