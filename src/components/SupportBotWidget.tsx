@@ -235,7 +235,7 @@ export function SupportBotWidget() {
                   <p className="text-sm font-extrabold truncate">SMART</p>
                   <p className="text-[11px] text-[#00D9FF] font-semibold flex items-center gap-1.5">
                     <span className="w-1.5 h-1.5 rounded-full bg-[#16A34A]" />
-                    24/7 Instant Support
+                    {sending ? 'typing...' : '24/7 Instant Support'}
                   </p>
                 </div>
               </div>
@@ -285,9 +285,14 @@ export function SupportBotWidget() {
               ))}
 
               {sending && (
-                <div className="flex justify-start">
-                  <div className="rounded-2xl rounded-bl-sm bg-white border border-slate-200/80 px-3.5 py-2.5 text-xs text-slate-500 font-medium">
-                    Checking live store status...
+                <div className="flex justify-start" aria-live="polite" aria-label="SMART is typing">
+                  <div className="rounded-2xl rounded-bl-sm bg-white border border-slate-200/80 px-3.5 py-2.5 shadow-2xs inline-flex items-center gap-2">
+                    <span className="inline-flex items-center gap-1" aria-hidden="true">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#1677FF] animate-bounce [animation-delay:-0.3s]" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#1677FF] animate-bounce [animation-delay:-0.15s]" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#1677FF] animate-bounce" />
+                    </span>
+                    <span className="text-[11px] font-semibold text-slate-500">typing...</span>
                   </div>
                 </div>
               )}
