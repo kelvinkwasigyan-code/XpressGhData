@@ -442,7 +442,7 @@ export function AgentDashboardClient({ initialBundles }: { initialBundles?: Data
 
           <div className="flex items-center gap-2 shrink-0">
             <Link
-              href="/store"
+              href="/store?tier=agent"
               className="hidden sm:inline-flex items-center gap-1 px-3.5 py-2 rounded-full bg-[#F3F6FA] hover:bg-slate-200/70 text-[#071B3A] text-xs font-bold whitespace-nowrap transition-colors"
             >
               Main Store
@@ -580,7 +580,7 @@ export function AgentDashboardClient({ initialBundles }: { initialBundles?: Data
 
               <div className="shrink-0 pt-3 pb-[max(0.25rem,env(safe-area-inset-bottom))] border-t border-slate-200/80 flex items-center justify-between gap-2">
                 <Link
-                  href="/store"
+                  href="/store?tier=agent"
                   onClick={() => setMobileNavOpen(false)}
                   className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#1677FF] hover:bg-[#145DA0] text-white text-xs font-bold whitespace-nowrap transition-colors"
                 >

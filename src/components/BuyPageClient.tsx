@@ -27,6 +27,7 @@ import { TrackOrderModal } from '@/components/TrackOrderModal';
 import { OrderDropUpSheet, type AgentStoreContext } from '@/components/OrderDropUpSheet';
 import { LiveDeliveryTracker } from '@/components/LiveDeliveryTracker';
 import { useLockBodyScroll } from '@/lib/useLockBodyScroll';
+import { createClient } from '@/lib/supabase/client';
 
 type DataNetwork = 'YELLO' | 'TELECEL' | 'AIRTELTIGO';
 type StoreTab = 'DATA' | 'DIGITAL';
@@ -180,8 +181,20 @@ export function BuyPageClient({
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    if (params.get('tier') === 'agent') {
+    if (params.get('tier') === 'agent' && !agentStore) {
       queueMicrotask(() => setTier('agent'));
+    } else if (!agentStore) {
+      try {
+        const supabase = createClient();
+        supabase.auth
+          .getUser()
+          .then(({ data }) => {
+            if (data?.user) setTier('agent');
+          })
+          .catch(() => null);
+      } catch {
+        // ignore
+      }
     }
     const net = params.get('network')?.toUpperCase();
     if (net === 'YELLO' || net === 'TELECEL' || net === 'AIRTELTIGO') {
@@ -379,6 +392,14 @@ export function BuyPageClient({
         </div>
 
         {/* Stylish Floating Glass Pill Dock (Centered) */}
+        {tier === 'agent' && !agentStore && (
+          <div className="flex justify-center">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#1677FF]/10 border border-[#1677FF]/25 text-[#145DA0] text-[11px] font-extrabold">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#16A34A]" />
+              Agent Rates Active
+            </span>
+          </div>
+        )}
         <div ref={dropdownRef} className="sticky top-20 z-30 w-full max-w-lg mx-auto">
           <div className="rounded-full bg-white/15 backdrop-blur-2xl border border-white/50 shadow-[0_12px_36px_rgba(7,27,58,0.08)] ring-1 ring-white/30 p-1.5">
             <div className="relative grid grid-cols-2">
