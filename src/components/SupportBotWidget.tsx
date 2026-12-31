@@ -1,8 +1,9 @@
-﻿'use client';
+'use client';
 
 import { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
-import { Bot, Send, Sparkles, X } from 'lucide-react';
+import { Bot, ExternalLink, Send, Sparkles, X } from 'lucide-react';
+import { BRAND_INFO } from '@/lib/store';
 import { isAgentSubdomainHost } from '@/lib/domain';
 import { useLockBodyScroll } from '@/lib/useLockBodyScroll';
 
@@ -27,6 +28,8 @@ export function SupportBotWidget() {
 
   const [open, setOpen] = useState(false);
   const [brandLabel, setBrandLabel] = useState('XpressDataGH');
+  const [isAgentSite, setIsAgentSite] = useState(isAgentStorePath);
+  const [channelBubbleOpen, setChannelBubbleOpen] = useState(false);
   const [messages, setMessages] = useState<Msg[]>([
     {
       id: 'welcome',
@@ -43,13 +46,38 @@ export function SupportBotWidget() {
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    if (isAgentSubdomainHost(window.location.hostname) || isAgentStorePath) {
+    const onAgentHost = isAgentSubdomainHost(window.location.hostname) || isAgentStorePath;
+    setIsAgentSite(onAgentHost);
+    if (onAgentHost) {
       const cleanTitle = (document.title || '').split('|')[0].trim();
       setBrandLabel(cleanTitle || 'Store Support');
+      setChannelBubbleOpen(false);
+      return;
+    }
+    setBrandLabel('XpressDataGH');
+    if (pathname === '/' || pathname === '/store') {
+      try {
+        const dismissed = window.localStorage.getItem('xdg_channel_bubble_dismissed_v1') === '1';
+        if (!dismissed) {
+          const t = setTimeout(() => setChannelBubbleOpen(true), 900);
+          return () => clearTimeout(t);
+        }
+      } catch {
+        setChannelBubbleOpen(true);
+      }
     } else {
-      setBrandLabel('XpressDataGH');
+      setChannelBubbleOpen(false);
     }
   }, [pathname, isAgentStorePath]);
+
+  function dismissChannelBubble() {
+    setChannelBubbleOpen(false);
+    try {
+      window.localStorage.setItem('xdg_channel_bubble_dismissed_v1', '1');
+    } catch {
+      // ignore
+    }
+  }
 
   useEffect(() => {
     if (open && scrollRef.current) {
@@ -112,27 +140,77 @@ export function SupportBotWidget() {
   return (
     <>
       {!open && (
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          aria-label="Open AI Support Chat"
-          className={`fixed left-4 z-40 inline-flex items-center gap-2 h-11 px-3.5 rounded-full bg-[#071B3A] hover:bg-[#145DA0] text-white text-xs font-bold shadow-[0_12px_28px_rgba(7,27,58,0.28)] ring-1 ring-white/15 transition-transform hover:scale-[1.03] active:scale-[0.97] whitespace-nowrap ${
-            isAgentDashboard ? 'bottom-20 md:bottom-4' : 'bottom-4'
+        <div
+          className={`fixed z-40 flex items-end gap-2.5 ${
+            isAgentSite
+              ? 'left-4 bottom-4'
+              : isAgentDashboard
+                ? 'right-4 bottom-20 md:bottom-4'
+                : 'right-4 bottom-4'
           }`}
         >
-          <span className="w-6 h-6 rounded-full bg-[#1677FF] flex items-center justify-center shrink-0">
-            <Sparkles className="w-3.5 h-3.5 text-white" />
-          </span>
-          <span>SMART</span>
-        </button>
+          {channelBubbleOpen && !isAgentSite && (
+            <div
+              role="region"
+              aria-label="WhatsApp Group Channel Invitation"
+              className="relative max-w-[230px] rounded-2xl bg-white/95 backdrop-blur-xl border border-slate-200/90 shadow-[0_12px_32px_rgba(7,27,58,0.16)] px-3.5 py-2.5 pr-7 animate-tab-enter"
+            >
+              <button
+                type="button"
+                onClick={dismissChannelBubble}
+                aria-label="Dismiss"
+                className="absolute top-2 right-2 p-0.5 rounded-full text-slate-400 hover:text-[#071B3A] hover:bg-slate-100 transition-colors"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+
+              <a
+                href={BRAND_INFO.whatsappChannelUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={dismissChannelBubble}
+                className="block space-y-0.5 group"
+              >
+                <p className="text-xs font-extrabold text-[#071B3A] group-hover:text-[#1677FF] transition-colors">
+                  Join our group channel
+                </p>
+                <p className="text-[11px] font-medium text-slate-600 leading-snug">
+                  Tap for updates &amp; promo drops
+                </p>
+              </a>
+
+              <span
+                aria-hidden="true"
+                className="absolute -right-1.5 bottom-3.5 w-3 h-3 rotate-45 bg-white border-r border-t border-slate-200/90"
+              />
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() => {
+              if (channelBubbleOpen) dismissChannelBubble();
+              setOpen(true);
+            }}
+            aria-label="Open SMART AI Support"
+            className="inline-flex items-center gap-2 h-11 px-3.5 rounded-full bg-[#071B3A] hover:bg-[#145DA0] text-white text-xs font-bold shadow-[0_12px_28px_rgba(7,27,58,0.28)] ring-1 ring-white/15 transition-transform hover:scale-[1.03] active:scale-[0.97] whitespace-nowrap shrink-0"
+          >
+            <span className="w-6 h-6 rounded-full bg-[#1677FF] flex items-center justify-center shrink-0">
+              <Sparkles className="w-3.5 h-3.5 text-white" />
+            </span>
+            <span>SMART</span>
+          </button>
+        </div>
       )}
 
       {open && (
         <div
           role="dialog"
           aria-modal="true"
-          aria-label={`${brandLabel} AI Support`}
-          className="fixed inset-0 z-50 flex items-end sm:items-end justify-start sm:p-4 bg-[#071B3A]/45 backdrop-blur-xs"
+          aria-label="SMART AI Support"
+          className={`fixed inset-0 z-50 flex items-end sm:p-4 bg-[#071B3A]/45 backdrop-blur-xs ${
+            isAgentSite ? 'justify-start' : 'justify-end'
+          }`}
           onClick={(e) => {
             if (e.target === e.currentTarget) setOpen(false);
           }}
@@ -152,14 +230,27 @@ export function SupportBotWidget() {
                   </p>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                aria-label="Close AI Support"
-                className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors shrink-0"
-              >
-                <X className="w-4 h-4" />
-              </button>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {!isAgentSite && (
+                  <a
+                    href={BRAND_INFO.whatsappChannelUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-[#16A34A] hover:bg-[#15803D] text-white text-[11px] font-bold whitespace-nowrap transition-colors"
+                  >
+                    <span>Join Channel</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setOpen(false)}
+                  aria-label="Close AI Support"
+                  className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors shrink-0"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
             </div>
 
             {/* Messages */}
