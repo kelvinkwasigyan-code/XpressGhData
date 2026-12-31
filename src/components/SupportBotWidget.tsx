@@ -32,7 +32,7 @@ export function SupportBotWidget() {
       id: 'welcome',
       role: 'assistant',
       content:
-        'Hi! I am your 24/7 AI Support Assistant. Send your order reference (XDG-...) or phone number to track an order, or ask me anything.',
+        'Hi! I am SMART, your 24/7 AI Support Assistant. Send your order reference (XDG-...) or phone number to track an order, or ask me anything.',
     },
   ]);
   const [input, setInput] = useState('');
@@ -123,7 +123,7 @@ export function SupportBotWidget() {
           <span className="w-6 h-6 rounded-full bg-[#1677FF] flex items-center justify-center shrink-0">
             <Sparkles className="w-3.5 h-3.5 text-white" />
           </span>
-          <span>AI Support</span>
+          <span>SMART</span>
         </button>
       )}
 
@@ -145,7 +145,7 @@ export function SupportBotWidget() {
                   <Bot className="w-5 h-5 text-white" />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-sm font-extrabold truncate">{brandLabel} AI</p>
+                  <p className="text-sm font-extrabold truncate">SMART</p>
                   <p className="text-[11px] text-[#00D9FF] font-semibold flex items-center gap-1.5">
                     <span className="w-1.5 h-1.5 rounded-full bg-[#16A34A]" />
                     24/7 Instant Support

@@ -231,7 +231,7 @@ export async function POST(request: Request) {
             .join('\n')
         : 'No matching order found for that message.';
 
-    const systemPrompt = `You are the friendly, concise 24/7 customer support assistant for "${brand}", an automated Ghanaian data bundle and digital services store (MTN, Telecel, AirtelTigo, Mashup, WAEC/BECE Result Checkers).
+    const systemPrompt = `You are SMART, the friendly, concise 24/7 customer support assistant for "${brand}", an automated Ghanaian data bundle and digital services store (MTN, Telecel, AirtelTigo, Mashup, WAEC/BECE Result Checkers).
 Rules:
 - Keep answers short, warm, accurate, and easy to read on mobile (2-4 sentences or short bullet points).
 - Never invent order statuses or prices. Only use the live context below.
@@ -284,7 +284,7 @@ ${orderContext}`;
     }
 
     return NextResponse.json({
-      reply: `Welcome to ${brand} Support! I can help you track an order (send your XDG-... reference or phone number), check network availability, or answer questions about MTN, Telecel, AirtelTigo bundles and Result Checkers.`,
+      reply: `Hi! I am SMART, ${brand}'s 24/7 Support Assistant. I can help you track an order (send your XDG-... reference or phone number), check network availability, or answer questions about MTN, Telecel, AirtelTigo bundles and Result Checkers.`,
     });
   } catch {
     return NextResponse.json(
