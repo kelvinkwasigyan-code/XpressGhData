@@ -183,57 +183,81 @@ export default async function HomePage() {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="rounded-[24px] bg-white/90 backdrop-blur-xl border border-slate-200/80 p-6 space-y-2.5 shadow-[0_8px_30px_rgba(7,27,58,0.04)]">
-            <div className="w-10 h-10 rounded-xl bg-[#FFCC00]/25 text-[#071B3A] flex items-center justify-center">
-              <Wifi className="w-5 h-5" />
+          <Link
+            href="/store"
+            className="group block rounded-[24px] bg-white/90 backdrop-blur-xl border border-slate-200/80 p-6 space-y-2.5 shadow-[0_8px_30px_rgba(7,27,58,0.04)] hover:border-[#1677FF]/45 hover:shadow-[0_14px_34px_rgba(7,27,58,0.08)] hover:-translate-y-0.5 active:scale-[0.99] transition-all duration-200"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="w-10 h-10 rounded-xl bg-[#FFCC00]/25 text-[#071B3A] flex items-center justify-center">
+                <Wifi className="w-5 h-5" />
+              </div>
+              <ArrowRight className="w-4 h-4 text-slate-300 group-hover:text-[#1677FF] group-hover:translate-x-0.5 transition-all" />
             </div>
-            <h3 className="font-bold text-base text-[#071B3A]">
+            <h3 className="font-bold text-base text-[#071B3A] group-hover:text-[#1677FF] transition-colors">
               MTN, Telecel &amp; AirtelTigo Data
             </h3>
             <p className="text-sm text-slate-600 leading-relaxed">
               Non-Expiry and 90-Day data bundles at affordable promo rates with instant guest
               checkout via Paystack &amp; MTN MoMo.
             </p>
-          </div>
+          </Link>
 
-          <div className="rounded-[24px] bg-white/90 backdrop-blur-xl border border-slate-200/80 p-6 space-y-2.5 shadow-[0_8px_30px_rgba(7,27,58,0.04)]">
-            <div className="w-10 h-10 rounded-xl bg-[#1677FF]/10 text-[#1677FF] flex items-center justify-center">
-              <Smartphone className="w-5 h-5" />
+          <Link
+            href="/store?tab=digital&filter=mashup"
+            className="group block rounded-[24px] bg-white/90 backdrop-blur-xl border border-slate-200/80 p-6 space-y-2.5 shadow-[0_8px_30px_rgba(7,27,58,0.04)] hover:border-[#1677FF]/45 hover:shadow-[0_14px_34px_rgba(7,27,58,0.08)] hover:-translate-y-0.5 active:scale-[0.99] transition-all duration-200"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="w-10 h-10 rounded-xl bg-[#1677FF]/10 text-[#1677FF] flex items-center justify-center">
+                <Smartphone className="w-5 h-5" />
+              </div>
+              <ArrowRight className="w-4 h-4 text-slate-300 group-hover:text-[#1677FF] group-hover:translate-x-0.5 transition-all" />
             </div>
-            <h3 className="font-bold text-base text-[#071B3A]">
+            <h3 className="font-bold text-base text-[#071B3A] group-hover:text-[#1677FF] transition-colors">
               Airtime, Mashup &amp; Bulk SMS
             </h3>
             <p className="text-sm text-slate-600 leading-relaxed">
               Top up airtime across networks, grab MTN Mashup bundles, or send bulk SMS campaigns
               to your customers.
             </p>
-          </div>
+          </Link>
 
-          <div className="rounded-[24px] bg-white/90 backdrop-blur-xl border border-slate-200/80 p-6 space-y-2.5 shadow-[0_8px_30px_rgba(7,27,58,0.04)]">
-            <div className="w-10 h-10 rounded-xl bg-[#145DA0]/10 text-[#145DA0] flex items-center justify-center">
-              <Tv className="w-5 h-5" />
+          <Link
+            href="/store?tab=digital&filter=result_checker"
+            className="group block rounded-[24px] bg-white/90 backdrop-blur-xl border border-slate-200/80 p-6 space-y-2.5 shadow-[0_8px_30px_rgba(7,27,58,0.04)] hover:border-[#1677FF]/45 hover:shadow-[0_14px_34px_rgba(7,27,58,0.08)] hover:-translate-y-0.5 active:scale-[0.99] transition-all duration-200"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="w-10 h-10 rounded-xl bg-[#145DA0]/10 text-[#145DA0] flex items-center justify-center">
+                <Tv className="w-5 h-5" />
+              </div>
+              <ArrowRight className="w-4 h-4 text-slate-300 group-hover:text-[#1677FF] group-hover:translate-x-0.5 transition-all" />
             </div>
-            <h3 className="font-bold text-base text-[#071B3A]">
+            <h3 className="font-bold text-base text-[#071B3A] group-hover:text-[#1677FF] transition-colors">
               WAEC/BECE, TV &amp; Gift Cards
             </h3>
             <p className="text-sm text-slate-600 leading-relaxed">
               Purchase WAEC &amp; BECE result checker PINs, renew DStv/GOtv/StarTimes, and buy
               digital app gift cards anytime.
             </p>
-          </div>
+          </Link>
 
-          <div className="rounded-[24px] bg-white/90 backdrop-blur-xl border border-slate-200/80 p-6 space-y-2.5 shadow-[0_8px_30px_rgba(7,27,58,0.04)]">
-            <div className="w-10 h-10 rounded-xl bg-[#16A34A]/10 text-[#16A34A] flex items-center justify-center">
-              <FileText className="w-5 h-5" />
+          <Link
+            href="/store?track=1"
+            className="group block rounded-[24px] bg-white/90 backdrop-blur-xl border border-slate-200/80 p-6 space-y-2.5 shadow-[0_8px_30px_rgba(7,27,58,0.04)] hover:border-[#16A34A]/45 hover:shadow-[0_14px_34px_rgba(7,27,58,0.08)] hover:-translate-y-0.5 active:scale-[0.99] transition-all duration-200"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="w-10 h-10 rounded-xl bg-[#16A34A]/10 text-[#16A34A] flex items-center justify-center">
+                <FileText className="w-5 h-5" />
+              </div>
+              <ArrowRight className="w-4 h-4 text-slate-300 group-hover:text-[#16A34A] group-hover:translate-x-0.5 transition-all" />
             </div>
-            <h3 className="font-bold text-base text-[#071B3A]">
+            <h3 className="font-bold text-base text-[#071B3A] group-hover:text-[#16A34A] transition-colors">
               Live Tracking &amp; Instant Receipts
             </h3>
             <p className="text-sm text-slate-600 leading-relaxed">
               Track every order by phone number or reference and download branded receipts right
               after checkout.
             </p>
-          </div>
+          </Link>
         </div>
       </section>
 

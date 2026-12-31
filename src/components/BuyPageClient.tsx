@@ -206,8 +206,19 @@ export function BuyPageClient({
       const filterParam = params.get('filter');
       queueMicrotask(() => {
         setActiveTab('DIGITAL');
-        if (filterParam === 'mashup') setDigitalFilter('mashup');
+        if (
+          filterParam === 'mashup' ||
+          filterParam === 'result_checker' ||
+          filterParam === 'tv_subscription' ||
+          filterParam === 'airtime' ||
+          filterParam === 'bulk_sms'
+        ) {
+          setDigitalFilter(filterParam);
+        }
       });
+    }
+    if (params.get('track') === '1') {
+      queueMicrotask(() => setTrackOpen(true));
     }
 
     const psRef = params.get('reference') || params.get('trxref');
