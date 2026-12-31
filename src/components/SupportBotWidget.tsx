@@ -1,8 +1,9 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import Image from 'next/image';
 import { usePathname } from 'next/navigation';
-import { Bot, ExternalLink, Send, Sparkles, X } from 'lucide-react';
+import { ExternalLink, Send, X } from 'lucide-react';
 import { BRAND_INFO } from '@/lib/store';
 import { isAgentSubdomainHost } from '@/lib/domain';
 import { useLockBodyScroll } from '@/lib/useLockBodyScroll';
@@ -195,9 +196,13 @@ export function SupportBotWidget() {
             aria-label="Open SMART AI Support"
             className="inline-flex items-center gap-2 h-11 px-3.5 rounded-full bg-[#071B3A] hover:bg-[#145DA0] text-white text-xs font-bold shadow-[0_12px_28px_rgba(7,27,58,0.28)] ring-1 ring-white/15 transition-transform hover:scale-[1.03] active:scale-[0.97] whitespace-nowrap shrink-0"
           >
-            <span className="w-6 h-6 rounded-full bg-[#1677FF] flex items-center justify-center shrink-0">
-              <Sparkles className="w-3.5 h-3.5 text-white" />
-            </span>
+            <Image
+              src="/smart-bot.svg"
+              alt="SMART Bot"
+              width={28}
+              height={28}
+              className="w-7 h-7 rounded-full shrink-0"
+            />
             <span>SMART</span>
           </button>
         </div>
@@ -219,9 +224,13 @@ export function SupportBotWidget() {
             {/* Header */}
             <div className="shrink-0 px-4 py-3.5 bg-[#071B3A] text-white flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-9 h-9 rounded-2xl bg-[#1677FF] flex items-center justify-center shrink-0">
-                  <Bot className="w-5 h-5 text-white" />
-                </div>
+                <Image
+                  src="/smart-bot.svg"
+                  alt="SMART Bot"
+                  width={36}
+                  height={36}
+                  className="w-9 h-9 rounded-full shrink-0 ring-2 ring-white/20"
+                />
                 <div className="min-w-0">
                   <p className="text-sm font-extrabold truncate">SMART</p>
                   <p className="text-[11px] text-[#00D9FF] font-semibold flex items-center gap-1.5">
