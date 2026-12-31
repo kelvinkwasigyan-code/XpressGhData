@@ -41,9 +41,35 @@ export function SupportBotWidget() {
   ]);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
+  const [vvStyle, setVvStyle] = useState<{ height: number; top: number } | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useLockBodyScroll(open);
+
+  useEffect(() => {
+    if (!open || typeof window === 'undefined' || !window.visualViewport) {
+      setVvStyle(null);
+      return;
+    }
+    const vv = window.visualViewport;
+    const syncViewport = () => {
+      if (window.innerWidth >= 640) {
+        setVvStyle(null);
+        return;
+      }
+      setVvStyle({
+        height: Math.round(vv.height),
+        top: Math.round(vv.offsetTop),
+      });
+    };
+    syncViewport();
+    vv.addEventListener('resize', syncViewport);
+    vv.addEventListener('scroll', syncViewport);
+    return () => {
+      vv.removeEventListener('resize', syncViewport);
+      vv.removeEventListener('scroll', syncViewport);
+    };
+  }, [open]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -213,14 +239,19 @@ export function SupportBotWidget() {
           role="dialog"
           aria-modal="true"
           aria-label="SMART AI Support"
-          className={`fixed inset-0 z-50 flex items-end sm:p-4 bg-[#071B3A]/45 backdrop-blur-xs ${
+          style={
+            vvStyle
+              ? { top: `${vvStyle.top}px`, height: `${vvStyle.height}px`, bottom: 'auto' }
+              : undefined
+          }
+          className={`fixed inset-x-0 top-0 bottom-0 z-50 flex items-end sm:p-4 bg-[#071B3A]/45 backdrop-blur-xs overflow-hidden ${
             isAgentSite ? 'justify-start' : 'justify-end'
           }`}
           onClick={(e) => {
             if (e.target === e.currentTarget) setOpen(false);
           }}
         >
-          <div className="w-full sm:max-w-[380px] h-[85svh] sm:h-[520px] rounded-t-[26px] sm:rounded-[26px] bg-white border border-slate-200/90 shadow-[0_24px_64px_rgba(7,27,58,0.28)] flex flex-col overflow-hidden animate-[sheetSlideUp_0.28s_cubic-bezier(0.22,1,0.36,1)_both]">
+          <div className="w-full sm:max-w-[380px] h-[min(90%,600px)] sm:h-[520px] max-h-full rounded-t-[24px] sm:rounded-[26px] bg-white border border-slate-200/90 shadow-[0_24px_64px_rgba(7,27,58,0.28)] flex flex-col overflow-hidden animate-[sheetSlideUp_0.28s_cubic-bezier(0.22,1,0.36,1)_both]">
             {/* Header */}
             <div className="shrink-0 px-4 py-3.5 bg-[#071B3A] text-white flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
@@ -325,8 +356,15 @@ export function SupportBotWidget() {
                 type="text"
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
+                onFocus={() => {
+                  setTimeout(() => {
+                    if (scrollRef.current) {
+                      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+                    }
+                  }, 150);
+                }}
                 placeholder="Ask a question or paste XDG-... ref"
-                className="flex-1 min-w-0 h-10 px-3.5 rounded-full bg-[#F3F6FA] border border-slate-200 text-xs text-[#071B3A] placeholder:text-slate-400 slashed-zero"
+                className="flex-1 min-w-0 h-10 px-3.5 rounded-full bg-[#F3F6FA] border border-slate-200 text-base sm:text-xs text-[#071B3A] placeholder:text-slate-400 slashed-zero"
               />
               <button
                 type="submit"
