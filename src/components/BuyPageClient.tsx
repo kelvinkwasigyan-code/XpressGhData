@@ -183,7 +183,7 @@ export function BuyPageClient({
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    if (!agentStore) {
+    if (!agentStore && params.get('tier') === 'agent') {
       try {
         const supabase = createClient();
         supabase.auth
@@ -195,6 +195,8 @@ export function BuyPageClient({
       } catch {
         // ignore
       }
+    } else if (!agentStore) {
+      queueMicrotask(() => setTier('retail'));
     }
     const net = params.get('network')?.toUpperCase();
     if (net === 'YELLO' || net === 'TELECEL' || net === 'AIRTELTIGO') {

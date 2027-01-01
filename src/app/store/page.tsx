@@ -17,9 +17,14 @@ export const metadata: Metadata = {
   },
 };
 
-export default async function BuyPage() {
+export default async function BuyPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tier?: string }>;
+}) {
+  const sp = await searchParams;
   let initialTier: 'retail' | 'agent' = 'retail';
-  if (isSupabaseConfigured()) {
+  if (sp?.tier === 'agent' && isSupabaseConfigured()) {
     try {
       const supabase = await createClient();
       const { data } = await supabase.auth.getUser();
