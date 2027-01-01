@@ -484,6 +484,36 @@ export function AdminConsoleClient() {
           setStockBalance(ov.stockWalletBalance);
           gotOverviewStock = true;
         }
+        if (ov.wholesaleCosts && typeof ov.wholesaleCosts === 'object') {
+          setWholesaleCosts((prev) => ({
+            ...prev,
+            ...(ov.wholesaleCosts as Record<string, number>),
+          }));
+        } else {
+          const ovWsList = Array.isArray(ov.wholesaleBundles?.data)
+            ? ov.wholesaleBundles.data
+            : Array.isArray(ov.wholesaleBundles)
+              ? ov.wholesaleBundles
+              : [];
+          if (ovWsList.length > 0) {
+            const nextWs: Record<string, number> = {};
+            for (const item of ovWsList as Record<string, unknown>[]) {
+              const rawCode = String(item.bundle_code || '').toUpperCase();
+              const altCode = rawCode.startsWith('TELECEL-')
+                ? rawCode.replace(/^TELECEL-/, 'TEL-')
+                : rawCode;
+              const cost = Number(item.wholesale_price_ghs ?? item.price ?? 0);
+              if (!rawCode || !Number.isFinite(cost) || cost <= 0) continue;
+              const match = BUNDLES.find(
+                (b) =>
+                  b.bundleCode.toUpperCase() === rawCode ||
+                  b.bundleCode.toUpperCase() === altCode
+              );
+              if (match) nextWs[match.id] = cost;
+            }
+            setWholesaleCosts((prev) => ({ ...prev, ...nextWs }));
+          }
+        }
       }
       if (pricingRes.ok) {
         const pr = await pricingRes.json();

@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
-import { getRecentOrders } from '@/lib/store';
+import { BUNDLES, getRecentOrders } from '@/lib/store';
 import { createAdminClient, isSupabaseAdminConfigured } from '@/lib/supabase/server';
 import { logAdminAudit, requireAdminApi } from '@/lib/admin-auth';
-import { bsFetchWalletBalance, isBundleServerConfigured } from '@/lib/bundle-server';
+import { bsFetchBundles, bsFetchWalletBalance, isBundleServerConfigured } from '@/lib/bundle-server';
 import { evaluateStockWalletBalance, getNotificationConfig } from '@/lib/notifications';
 import { getMergedCatalogBundles } from '@/lib/catalog';
 import { paystackFetchRecentXdgOrders } from '@/lib/paystack';
@@ -89,13 +89,40 @@ export async function GET(request: Request) {
   let notificationLogs: Record<string, unknown>[] = [];
   let agentDirectory: Record<string, unknown>[] = [];
   let stockWalletBalance: number | null = null;
+  let wholesaleBundles: unknown = null;
+  const wholesaleCosts: Record<string, number> = {};
 
   if (isBundleServerConfigured()) {
     try {
-      const wRes = await bsFetchWalletBalance().catch(() => null);
+      const [wRes, bRes] = await Promise.all([
+        bsFetchWalletBalance().catch(() => null),
+        bsFetchBundles().catch(() => null),
+      ]);
       if (wRes?.ok && typeof wRes.balance === 'number') {
         stockWalletBalance = wRes.balance;
         await evaluateStockWalletBalance(wRes.balance, { detectDeposit: true });
+      }
+      if (bRes) {
+        wholesaleBundles = bRes;
+        const wsList = Array.isArray((bRes as { data?: unknown })?.data)
+          ? ((bRes as { data: unknown[] }).data as Record<string, unknown>[])
+          : Array.isArray(bRes)
+            ? (bRes as Record<string, unknown>[])
+            : [];
+        for (const item of wsList) {
+          const rawCode = String(item.bundle_code || '').toUpperCase();
+          const altCode = rawCode.startsWith('TELECEL-')
+            ? rawCode.replace(/^TELECEL-/, 'TEL-')
+            : rawCode;
+          const cost = Number(item.wholesale_price_ghs ?? item.price ?? 0);
+          if (!rawCode || !Number.isFinite(cost) || cost <= 0) continue;
+          const match = BUNDLES.find(
+            (b) =>
+              b.bundleCode.toUpperCase() === rawCode ||
+              b.bundleCode.toUpperCase() === altCode
+          );
+          if (match) wholesaleCosts[match.id] = cost;
+        }
       }
     } catch {
       // non-blocking
@@ -156,7 +183,39 @@ export async function GET(request: Request) {
       if (promosRes.data) promoCodes = promosRes.data;
       if (auditRes.data) auditLogs = auditRes.data;
       if (webhooksRes.data) webhookLogs = webhooksRes.data;
-      if (settingsRes.data) platformSettings = settingsRes.data;
+      if (settingsRes.data) {
+        platformSettings = settingsRes.data;
+        const cachedWsRow = settingsRes.data.find((s) => s.key === 'wholesale_costs_cache');
+        const cachedWs =
+          cachedWsRow?.value && typeof cachedWsRow.value === 'object'
+            ? (cachedWsRow.value as Record<string, unknown>)
+            : null;
+        const mergedWs: Record<string, number> = {};
+        if (cachedWs) {
+          for (const [k, v] of Object.entries(cachedWs)) {
+            const num = Number(v);
+            if (Number.isFinite(num) && num > 0) mergedWs[k] = num;
+          }
+        }
+        const liveKeys = Object.keys(wholesaleCosts);
+        if (liveKeys.length > 0) {
+          for (const k of liveKeys) {
+            mergedWs[k] = wholesaleCosts[k];
+          }
+          // Persist merged wholesale costs so paused networks retain last-known wholesale cost
+          void admin
+            .from('platform_settings')
+            .upsert({
+              key: 'wholesale_costs_cache',
+              value: mergedWs,
+              updated_at: new Date().toISOString(),
+            })
+            .then(() => null, () => null);
+        }
+        for (const [k, v] of Object.entries(mergedWs)) {
+          wholesaleCosts[k] = v;
+        }
+      }
       if (notifLogsRes.data) notificationLogs = notifLogsRes.data;
 
       // Build unified Agent Details Directory from agent_stores + auth.users + profiles
@@ -273,6 +332,8 @@ export async function GET(request: Request) {
     notificationState,
     notificationLogs,
     stockWalletBalance,
+    wholesaleBundles,
+    wholesaleCosts,
     catalogBundles,
     agentDirectory,
   });
