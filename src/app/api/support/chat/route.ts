@@ -1,4 +1,4 @@
-﻿import { NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 import { createAdminClient, isSupabaseAdminConfigured } from '@/lib/supabase/server';
 import { bsFetchNetworkStatus } from '@/lib/bundle-server';
 import { getMergedCatalogBundles } from '@/lib/catalog';
