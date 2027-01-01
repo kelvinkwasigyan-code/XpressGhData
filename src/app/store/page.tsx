@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { BuyPageClient } from '@/components/BuyPageClient';
 import { getMergedCatalogBundles } from '@/lib/catalog';
+import { createClient, isSupabaseConfigured } from '@/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,6 +18,18 @@ export const metadata: Metadata = {
 };
 
 export default async function BuyPage() {
+  let initialTier: 'retail' | 'agent' = 'retail';
+  if (isSupabaseConfigured()) {
+    try {
+      const supabase = await createClient();
+      const { data } = await supabase.auth.getUser();
+      if (data?.user) {
+        initialTier = 'agent';
+      }
+    } catch {
+      // stay retail on error
+    }
+  }
   const initialBundles = await getMergedCatalogBundles({ includeInactive: false });
-  return <BuyPageClient initialBundles={initialBundles} />;
+  return <BuyPageClient initialBundles={initialBundles} initialTier={initialTier} />;
 }

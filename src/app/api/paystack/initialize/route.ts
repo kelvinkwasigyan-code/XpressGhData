@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { isPaystackConfigured, paystackInitializeTransaction } from '@/lib/paystack';
 import { resolveAuthoritativeCheckoutPrice } from '@/lib/checkout-pricing';
+import { createClient, isSupabaseConfigured } from '@/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,10 +33,25 @@ export async function POST(request: Request) {
     const callbackUrl = body?.callbackUrl ? String(body.callbackUrl) : undefined;
 
     // Enforce server-side bundle price & stock availability when bundleId is provided
+    let effectiveTier: 'retail' | 'agent' = 'retail';
+    if (meta.tier === 'agent') {
+      if (meta.agentId || meta.agentSlug) {
+        effectiveTier = 'agent';
+      } else if (isSupabaseConfigured()) {
+        try {
+          const sb = await createClient();
+          const { data } = await sb.auth.getUser();
+          if (data?.user) effectiveTier = 'agent';
+        } catch {
+          effectiveTier = 'retail';
+        }
+      }
+    }
+
     if (meta.bundleId) {
       const authPrice = await resolveAuthoritativeCheckoutPrice({
         bundleId: String(meta.bundleId).trim(),
-        tier: meta.tier === 'agent' ? 'agent' : 'retail',
+        tier: effectiveTier,
         agentId: meta.agentId ? String(meta.agentId).trim() : undefined,
         agentSlug: meta.agentSlug ? String(meta.agentSlug).trim() : undefined,
       });

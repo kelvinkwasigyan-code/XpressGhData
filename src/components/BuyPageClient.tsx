@@ -153,11 +153,13 @@ function getServiceVisual(category: ProductCategory) {
 export function BuyPageClient({
   initialBundles,
   agentStore,
+  initialTier = 'retail',
 }: {
   initialBundles?: DataBundle[];
   agentStore?: AgentStoreContext;
+  initialTier?: 'retail' | 'agent';
 } = {}) {
-  const [tier, setTier] = useState<'retail' | 'agent'>('retail');
+  const [tier, setTier] = useState<'retail' | 'agent'>(agentStore ? 'retail' : initialTier);
   const [activeTab, setActiveTab] = useState<StoreTab>('DATA');
   const [selectedNetwork, setSelectedNetwork] = useState<DataNetwork>('YELLO');
   const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -181,17 +183,15 @@ export function BuyPageClient({
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    if (params.get('tier') === 'agent' && !agentStore) {
-      queueMicrotask(() => setTier('agent'));
-    } else if (!agentStore) {
+    if (!agentStore) {
       try {
         const supabase = createClient();
         supabase.auth
           .getUser()
           .then(({ data }) => {
-            if (data?.user) setTier('agent');
+            setTier(data?.user ? 'agent' : 'retail');
           })
-          .catch(() => null);
+          .catch(() => setTier('retail'));
       } catch {
         // ignore
       }

@@ -1168,8 +1168,8 @@ export function AgentDashboardClient({ initialBundles }: { initialBundles?: Data
                     <tr className="border-b border-slate-200 text-slate-400 uppercase text-[10px]">
                       <th className="py-2 pr-3">Network</th>
                       <th className="py-2 pr-3">Bundle</th>
-                      <th className="py-2 pr-3">Agent Price</th>
-                      <th className="py-2 pr-3">Your Selling Price (GHS)</th>
+                      <th className="py-2 pr-3">Your Agent Price</th>
+                      <th className="py-2 pr-3">Customer Selling Price (GHS)</th>
                       <th className="py-2">Your Profit</th>
                     </tr>
                   </thead>
