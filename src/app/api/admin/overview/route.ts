@@ -63,6 +63,22 @@ async function fetchAllAuthUsers(admin: ReturnType<typeof createAdminClient>): P
   return collected;
 }
 
+async function withTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<T>((resolve) => {
+        timer = setTimeout(() => resolve(fallback), ms);
+      }),
+    ]);
+  } catch {
+    return fallback;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 export async function GET(request: Request) {
   const auth = await requireAdminApi(request);
   if (!auth.ok) return auth.response;
@@ -95,8 +111,8 @@ export async function GET(request: Request) {
   if (isBundleServerConfigured()) {
     try {
       const [wRes, bRes] = await Promise.all([
-        bsFetchWalletBalance().catch(() => null),
-        bsFetchBundles().catch(() => null),
+        withTimeout(bsFetchWalletBalance().catch(() => null), 4500, null),
+        withTimeout(bsFetchBundles().catch(() => null), 4500, null),
       ]);
       if (wRes?.ok && typeof wRes.balance === 'number') {
         stockWalletBalance = wRes.balance;
@@ -308,7 +324,7 @@ export async function GET(request: Request) {
 
   // Merge paid-but-unrecorded Paystack orders AFTER Supabase fetch so they are never overwritten
   try {
-    const psOrders = await paystackFetchRecentXdgOrders(60);
+    const psOrders = await withTimeout(paystackFetchRecentXdgOrders(60), 4500, []);
     const known = new Set(orders.map((o) => o.reference.toUpperCase()));
     const missing = psOrders.filter((o) => !known.has(o.reference.toUpperCase()));
     if (missing.length > 0) {

@@ -360,13 +360,10 @@ export function AdminConsoleClient() {
     setLoading(true);
     setAuthError(null);
     try {
-      const [overviewRes, pricingRes] = await Promise.all([
-        fetch(`/api/admin/overview${isUnlock ? '?unlock=1' : ''}`, {
-          headers: { 'x-admin-password': cleanPwd, 'x-admin-pin': cleanPwd },
-          cache: 'no-store',
-        }),
-        fetch('/api/pricing', { cache: 'no-store' }),
-      ]);
+      const overviewRes = await fetch(`/api/admin/overview${isUnlock ? '?unlock=1' : ''}`, {
+        headers: { 'x-admin-password': cleanPwd, 'x-admin-pin': cleanPwd },
+        cache: 'no-store',
+      });
 
       if (!overviewRes.ok) {
         try {
@@ -384,7 +381,6 @@ export function AdminConsoleClient() {
         return false;
       }
 
-      let gotOverviewStock = false;
       if (overviewRes.ok) {
         const ov = await overviewRes.json();
         if (Array.isArray(ov.orders)) setOrders(ov.orders);
@@ -482,7 +478,6 @@ export function AdminConsoleClient() {
         }
         if (typeof ov.stockWalletBalance === 'number') {
           setStockBalance(ov.stockWalletBalance);
-          gotOverviewStock = true;
         }
         if (ov.wholesaleCosts && typeof ov.wholesaleCosts === 'object') {
           setWholesaleCosts((prev) => ({
@@ -513,34 +508,6 @@ export function AdminConsoleClient() {
             }
             setWholesaleCosts((prev) => ({ ...prev, ...nextWs }));
           }
-        }
-      }
-      if (pricingRes.ok) {
-        const pr = await pricingRes.json();
-        const liveBal = typeof pr.stockWalletBalance === 'number' ? pr.stockWalletBalance : pr.walletBalance;
-        if (!gotOverviewStock && typeof liveBal === 'number') setStockBalance(liveBal);
-        const wsList = Array.isArray(pr.wholesaleBundles?.data)
-          ? pr.wholesaleBundles.data
-          : Array.isArray(pr.wholesaleBundles)
-            ? pr.wholesaleBundles
-            : [];
-        if (wsList.length > 0) {
-          const nextWs: Record<string, number> = {};
-          for (const item of wsList as Record<string, unknown>[]) {
-            const rawCode = String(item.bundle_code || '').toUpperCase();
-            const altCode = rawCode.startsWith('TELECEL-')
-              ? rawCode.replace(/^TELECEL-/, 'TEL-')
-              : rawCode;
-            const cost = Number(item.wholesale_price_ghs ?? item.price ?? 0);
-            if (!rawCode || !Number.isFinite(cost) || cost <= 0) continue;
-            const match = BUNDLES.find(
-              (b) =>
-                b.bundleCode.toUpperCase() === rawCode ||
-                b.bundleCode.toUpperCase() === altCode
-            );
-            if (match) nextWs[match.id] = cost;
-          }
-          setWholesaleCosts(nextWs);
         }
       }
       try {
@@ -574,6 +541,7 @@ export function AdminConsoleClient() {
       return true;
     } catch {
       setAuthError('Could not connect to admin API.');
+      showToast('err', 'Could not load admin data. Tap Sync to retry.');
       return false;
     } finally {
       setLoading(false);
@@ -609,6 +577,7 @@ export function AdminConsoleClient() {
 
   useEffect(() => {
     if (!unlocked) return;
+    if (orders.length === 0 && stockBalance === null) return;
     try {
       window.sessionStorage.setItem(
         'xdg_admin_cached_overview',
