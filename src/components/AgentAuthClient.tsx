@@ -147,7 +147,7 @@ export function AgentAuthClient() {
           return;
         }
         setSuccess('Welcome back! Opening Seller Dashboard...');
-        router.push('/agent/dashboard');
+        window.location.assign('/agent/dashboard');
       } else {
         if (!fullName.trim() || !storeName.trim() || !supportWhatsapp.trim()) {
           setError('Please enter your full name, store name, and store WhatsApp number.');

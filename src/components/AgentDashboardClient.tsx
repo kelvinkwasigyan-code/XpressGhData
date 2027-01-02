@@ -135,13 +135,18 @@ export function AgentDashboardClient({ initialBundles }: { initialBundles?: Data
       try {
         const supabase = createClient();
         const { data } = await supabase.auth.getUser();
+        let activeUser = data?.user ?? null;
+        if (!activeUser) {
+          const { data: sessData } = await supabase.auth.getSession();
+          activeUser = sessData?.session?.user ?? null;
+        }
         if (!mounted) return;
-        if (!data?.user) {
+        if (!activeUser) {
           router.replace('/agent');
           return;
         }
         setAuthVerified(true);
-        const meta = data.user.user_metadata || {};
+        const meta = activeUser.user_metadata || {};
         if (meta.full_name) setAgentName(String(meta.full_name));
         if (meta.store_name) setStoreName(String(meta.store_name));
         if (meta.store_description) setStoreDescription(String(meta.store_description));
@@ -149,7 +154,7 @@ export function AgentDashboardClient({ initialBundles }: { initialBundles?: Data
         if (meta.support_whatsapp) setSupportWhatsapp(String(meta.support_whatsapp));
         if (meta.momo_payout) setWithdrawPhone(String(meta.momo_payout));
         if (meta.region) setRegion(String(meta.region));
-        if (data.user.email) setAgentEmail(data.user.email);
+        if (activeUser.email) setAgentEmail(activeUser.email);
       } catch {
         if (mounted) router.replace('/agent');
         return;

@@ -1,7 +1,5 @@
 import type { Metadata } from 'next';
-import { redirect } from 'next/navigation';
 import { AgentDashboardClient } from '@/components/AgentDashboardClient';
-import { createClient, isSupabaseConfigured } from '@/lib/supabase/server';
 import { getMergedCatalogBundles } from '@/lib/catalog';
 
 export const dynamic = 'force-dynamic';
@@ -13,17 +11,6 @@ export const metadata: Metadata = {
 };
 
 export default async function AgentDashboardPage() {
-  if (isSupabaseConfigured()) {
-    try {
-      const supabase = await createClient();
-      const { data } = await supabase.auth.getUser();
-      if (!data?.user) {
-        redirect('/agent');
-      }
-    } catch {
-      redirect('/agent');
-    }
-  }
   const initialBundles = await getMergedCatalogBundles({ includeInactive: false });
   return <AgentDashboardClient initialBundles={initialBundles} />;
 }
