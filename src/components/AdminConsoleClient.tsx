@@ -727,9 +727,29 @@ export function AdminConsoleClient() {
     });
   }, [orders, overviewRange]);
 
-  const totalRevenue = useMemo(
-    () => rangeOrders.reduce((sum, o) => sum + o.totalPaid, 0),
+  const paystackOrders = useMemo(
+    () => rangeOrders.filter((o) => o.method !== 'wallet'),
     [rangeOrders]
+  );
+  const manualDispatchOrders = useMemo(
+    () => rangeOrders.filter((o) => o.method === 'wallet'),
+    [rangeOrders]
+  );
+  const paystackRevenue = useMemo(
+    () => paystackOrders.reduce((sum, o) => sum + o.totalPaid, 0),
+    [paystackOrders]
+  );
+  const paystackFees = useMemo(
+    () => paystackOrders.reduce((sum, o) => sum + (o.gatewayFee > 0 ? o.gatewayFee : Number((o.totalPaid * 0.0195).toFixed(2))), 0),
+    [paystackOrders]
+  );
+  const paystackNetPayout = useMemo(
+    () => Math.max(0, paystackRevenue - paystackFees),
+    [paystackRevenue, paystackFees]
+  );
+  const manualDispatchTotal = useMemo(
+    () => manualDispatchOrders.reduce((sum, o) => sum + o.totalPaid, 0),
+    [manualDispatchOrders]
   );
   const deliveredCount = useMemo(
     () => rangeOrders.filter((o) => o.status === 'DELIVERED').length,
@@ -1497,9 +1517,11 @@ export function AdminConsoleClient() {
                   onClick={() => setMetricDetailModal('revenue')}
                   className="text-left rounded-2xl bg-[linear-gradient(135deg,#059669_0%,#10B981_100%)] text-white p-4 shadow-md shadow-emerald-600/20 hover:brightness-105 active:scale-[0.98] transition-all cursor-pointer"
                 >
-                  <p className="text-[11px] font-bold uppercase text-white/85">Gross Revenue</p>
-                  <p className="text-xl sm:text-2xl font-extrabold mt-1 tabular-nums slashed-zero">{formatGHS(totalRevenue)}</p>
-                  <p className="text-[11px] text-white/90 mt-1 font-semibold">Paystack &bull; Tap for details &rarr;</p>
+                  <p className="text-[11px] font-bold uppercase text-white/85">Paystack Revenue</p>
+                  <p className="text-xl sm:text-2xl font-extrabold mt-1 tabular-nums slashed-zero">{formatGHS(paystackRevenue)}</p>
+                  <p className="text-[11px] text-white/90 mt-1 font-semibold slashed-zero">
+                    Est. payout {formatGHS(paystackNetPayout)} &bull; Tap &rarr;
+                  </p>
                 </button>
                 <div className="rounded-2xl bg-[linear-gradient(135deg,#F59E0B_0%,#FFCC00_100%)] text-[#071B3A] p-4 shadow-md shadow-amber-500/20">
                   <p className="text-[11px] font-bold uppercase text-[#071B3A]/80">Agent Orders</p>
@@ -3889,7 +3911,7 @@ export function AdminConsoleClient() {
                   </h3>
                   <p className="text-xs text-slate-500">
                     {metricDetailModal === 'revenue'
-                      ? `${rangeOrders.length} orders &bull; ${paystackWebhooks.length} Paystack webhook events`
+                      ? `${paystackOrders.length} Paystack orders &bull; ${manualDispatchOrders.length} manual dispatches (not via Paystack)`
                       : `${profitRows.length} active orders in selected range`}
                   </p>
                 </div>
@@ -3906,30 +3928,40 @@ export function AdminConsoleClient() {
               <div className="p-5 overflow-y-auto space-y-4">
                 {metricDetailModal === 'revenue' ? (
                   <>
-                    <div className="grid grid-cols-3 gap-2.5 text-xs">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
                       <div className="rounded-2xl bg-[#F3F6FA] p-3">
-                        <p className="text-[10px] font-bold uppercase text-slate-500">Total Paid</p>
+                        <p className="text-[10px] font-bold uppercase text-slate-500">Paystack Gross</p>
                         <p className="text-sm sm:text-base font-extrabold text-[#071B3A] slashed-zero mt-0.5">
-                          {formatGHS(totalRevenue)}
+                          {formatGHS(paystackRevenue)}
                         </p>
+                        <p className="text-[10px] text-slate-400">{paystackOrders.length} paid orders</p>
                       </div>
-                      <div className="rounded-2xl bg-[#F3F6FA] p-3">
-                        <p className="text-[10px] font-bold uppercase text-slate-500">Bundle Sales</p>
+                      <div className="rounded-2xl bg-[#16A34A]/8 border border-[#16A34A]/20 p-3">
+                        <p className="text-[10px] font-bold uppercase text-[#16A34A]">Est. Paystack Payout</p>
                         <p className="text-sm sm:text-base font-extrabold text-[#16A34A] slashed-zero mt-0.5">
-                          {formatGHS(sumUnit)}
+                          {formatGHS(paystackNetPayout)}
                         </p>
+                        <p className="text-[10px] text-slate-500">After ~1.95% fee</p>
                       </div>
                       <div className="rounded-2xl bg-[#F3F6FA] p-3">
                         <p className="text-[10px] font-bold uppercase text-slate-500">Paystack Fees</p>
                         <p className="text-sm sm:text-base font-extrabold text-[#1677FF] slashed-zero mt-0.5">
-                          {formatGHS(sumFees)}
+                          {formatGHS(paystackFees)}
                         </p>
+                        <p className="text-[10px] text-slate-400">Gateway charges</p>
+                      </div>
+                      <div className="rounded-2xl bg-amber-50 border border-amber-200/80 p-3">
+                        <p className="text-[10px] font-bold uppercase text-amber-800">Manual Dispatches</p>
+                        <p className="text-sm sm:text-base font-extrabold text-amber-900 slashed-zero mt-0.5">
+                          {formatGHS(manualDispatchTotal)}
+                        </p>
+                        <p className="text-[10px] text-amber-700">{manualDispatchOrders.length} Stock Wallet (non-Paystack)</p>
                       </div>
                     </div>
 
                     <div className="space-y-2">
                       <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
-                        Paid Orders ({rangeOrders.length})
+                        Orders ({rangeOrders.length})
                       </p>
                       {rangeOrders.length === 0 ? (
                         <p className="text-xs text-slate-400 py-4 text-center">No orders in this range.</p>
@@ -3938,7 +3970,18 @@ export function AdminConsoleClient() {
                           {rangeOrders.slice(0, 40).map((o) => (
                             <div key={o.reference} className="px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs">
                               <div className="min-w-0">
-                                <p className="font-mono font-bold text-[#071B3A] truncate slashed-zero">{o.reference}</p>
+                                <div className="flex items-center gap-1.5">
+                                  <p className="font-mono font-bold text-[#071B3A] truncate slashed-zero">{o.reference}</p>
+                                  <span
+                                    className={`px-1.5 py-0.5 rounded-full text-[9px] font-bold whitespace-nowrap ${
+                                      o.method === 'wallet'
+                                        ? 'bg-amber-100 text-amber-800'
+                                        : 'bg-[#16A34A]/12 text-[#16A34A]'
+                                    }`}
+                                  >
+                                    {o.method === 'wallet' ? 'Manual Dispatch' : 'Paystack'}
+                                  </span>
+                                </div>
                                 <p className="text-[11px] text-slate-500 truncate">
                                   {o.bundleTitle} &bull; {o.phone}
                                 </p>
@@ -3946,7 +3989,9 @@ export function AdminConsoleClient() {
                               <div className="text-right shrink-0">
                                 <p className="font-extrabold text-[#16A34A] slashed-zero">{formatGHS(o.totalPaid)}</p>
                                 <p className="text-[10px] text-slate-400 slashed-zero">
-                                  {formatGHS(o.unitPrice)} + {formatGHS(o.gatewayFee)} fee
+                                  {o.method === 'wallet'
+                                    ? 'Stock Wallet'
+                                    : `${formatGHS(o.unitPrice)} + ${formatGHS(o.gatewayFee)} fee`}
                                 </p>
                               </div>
                             </div>
