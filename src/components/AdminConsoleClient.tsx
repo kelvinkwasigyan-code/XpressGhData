@@ -148,6 +148,8 @@ export function AdminConsoleClient() {
   } | null>(null);
   const [selectedOrderDetail, setSelectedOrderDetail] = useState<DataOrder | null>(null);
   const [orderActionBusyRef, setOrderActionBusyRef] = useState<string | null>(null);
+  const [selectedRetryRefs, setSelectedRetryRefs] = useState<string[]>([]);
+  const [bulkRetryProgress, setBulkRetryProgress] = useState<{ done: number; total: number } | null>(null);
   const [orderNetworkFilter, setOrderNetworkFilter] = useState<'ALL' | 'YELLO' | 'TELECEL' | 'AIRTELTIGO'>('ALL');
   useLockBodyScroll(
     drawerOpen ||
@@ -658,6 +660,57 @@ export function AdminConsoleClient() {
     } finally {
       setOrderActionBusyRef(null);
     }
+  }
+
+  async function runBulkRetry(targetOrders: DataOrder[]) {
+    const eligible = targetOrders.filter((o) => o.status === 'ON HOLD' || o.status === 'REFUNDED');
+    if (eligible.length === 0) {
+      showToast('err', 'No held or refunded orders selected to retry.');
+      return;
+    }
+    if (
+      !window.confirm(
+        `Retry dispatch to Bundle Server for ${eligible.length} order(s)? Make sure none of these customers were already manually refunded.`
+      )
+    ) {
+      return;
+    }
+
+    setBulkRetryProgress({ done: 0, total: eligible.length });
+    let dispatched = 0;
+    let stillHeld = 0;
+
+    for (let i = 0; i < eligible.length; i++) {
+      const o = eligible[i];
+      try {
+        const res = await fetch('/api/admin/orders/action', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-admin-pin': pin },
+          body: JSON.stringify({ orderId: o.id, reference: o.reference, action: 'retry' }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data?.ok !== false) {
+          dispatched += 1;
+          setOrders((prev) =>
+            prev.map((row) => (row.reference === o.reference ? { ...row, status: 'PROCESSING' } : row))
+          );
+        } else {
+          stillHeld += 1;
+        }
+      } catch {
+        stillHeld += 1;
+      }
+      setBulkRetryProgress({ done: i + 1, total: eligible.length });
+    }
+
+    setBulkRetryProgress(null);
+    setSelectedRetryRefs([]);
+    addAudit('Bulk Retry Dispatch', `Dispatched ${dispatched}/${eligible.length} held/refunded order(s)`);
+    showToast(
+      dispatched > 0 ? 'ok' : 'err',
+      `Bulk retry complete: ${dispatched} dispatched${stillHeld > 0 ? `, ${stillHeld} still held` : ''}.`
+    );
+    void loadConsoleData(pin);
   }
 
   const rangeOrders = useMemo(() => {
@@ -1587,8 +1640,159 @@ export function AdminConsoleClient() {
               'ON HOLD': orders.filter((o) => o.status === 'ON HOLD').length,
               REFUNDED: orders.filter((o) => o.status === 'REFUNDED').length,
             };
+            const recoveryOrders = orders.filter(
+              (o) => o.status === 'ON HOLD' || o.status === 'REFUNDED'
+            );
+            const heldOnlyOrders = recoveryOrders.filter((o) => o.status === 'ON HOLD');
+            const selectedRecovery = recoveryOrders.filter((o) =>
+              selectedRetryRefs.includes(o.reference)
+            );
+            const allRecoverySelected =
+              recoveryOrders.length > 0 && selectedRecovery.length === recoveryOrders.length;
             return (
               <div className="space-y-4">
+                {/* Dedicated Failed / On Hold / Refunded Recovery Queue */}
+                {recoveryOrders.length > 0 && (
+                  <div className="rounded-[24px] bg-amber-50/90 border border-amber-200/90 shadow-xs p-4 sm:p-5 space-y-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <h2 className="text-base font-extrabold text-amber-950">
+                            Failed, On Hold &amp; Refunded Recovery Queue
+                          </h2>
+                          <span className="px-2 py-0.5 rounded-full bg-amber-200 text-amber-950 text-[11px] font-extrabold slashed-zero">
+                            {recoveryOrders.length}
+                          </span>
+                        </div>
+                        <p className="text-xs text-amber-800 mt-0.5">
+                          {counts['ON HOLD']} on hold &bull; {counts.REFUNDED} refunded &bull; Select numbers below or retry all held orders in one click.
+                        </p>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={Boolean(bulkRetryProgress)}
+                          onClick={() => {
+                            if (allRecoverySelected) {
+                              setSelectedRetryRefs([]);
+                            } else {
+                              setSelectedRetryRefs(recoveryOrders.map((o) => o.reference));
+                            }
+                          }}
+                          className="px-3 py-1.5 rounded-full bg-white border border-amber-300 text-amber-950 text-xs font-bold whitespace-nowrap hover:bg-amber-100/60 disabled:opacity-50"
+                        >
+                          {allRecoverySelected ? 'Clear Selection' : `Select All (${recoveryOrders.length})`}
+                        </button>
+
+                        {selectedRecovery.length > 0 ? (
+                          <button
+                            type="button"
+                            disabled={Boolean(bulkRetryProgress)}
+                            onClick={() => void runBulkRetry(selectedRecovery)}
+                            className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#1677FF] hover:bg-[#145DA0] text-white text-xs font-bold whitespace-nowrap shadow-xs disabled:opacity-60"
+                          >
+                            <RefreshCw className={`w-3.5 h-3.5 ${bulkRetryProgress ? 'animate-spin' : ''}`} />
+                            {bulkRetryProgress
+                              ? `Retrying ${bulkRetryProgress.done}/${bulkRetryProgress.total}...`
+                              : `Retry Selected (${selectedRecovery.length})`}
+                          </button>
+                        ) : (
+                          heldOnlyOrders.length > 0 && (
+                            <button
+                              type="button"
+                              disabled={Boolean(bulkRetryProgress)}
+                              onClick={() => void runBulkRetry(heldOnlyOrders)}
+                              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#071B3A] hover:bg-[#145DA0] text-white text-xs font-bold whitespace-nowrap shadow-xs disabled:opacity-60"
+                            >
+                              <RefreshCw className={`w-3.5 h-3.5 ${bulkRetryProgress ? 'animate-spin' : ''}`} />
+                              {bulkRetryProgress
+                                ? `Retrying ${bulkRetryProgress.done}/${bulkRetryProgress.total}...`
+                                : `Retry All On Hold (${heldOnlyOrders.length})`}
+                            </button>
+                          )
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-72 overflow-y-auto pr-1">
+                      {recoveryOrders.map((o) => {
+                        const checked = selectedRetryRefs.includes(o.reference);
+                        const busy = orderActionBusyRef === o.reference || Boolean(bulkRetryProgress);
+                        return (
+                          <div
+                            key={`rec-${o.reference}`}
+                            className={`rounded-2xl bg-white border p-3 flex flex-col justify-between gap-2 transition-colors ${
+                              checked ? 'border-[#1677FF] ring-1 ring-[#1677FF]/30' : 'border-amber-200/80'
+                            }`}
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <label className="flex items-start gap-2 cursor-pointer min-w-0">
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  disabled={Boolean(bulkRetryProgress)}
+                                  onChange={() => {
+                                    setSelectedRetryRefs((prev) =>
+                                      prev.includes(o.reference)
+                                        ? prev.filter((r) => r !== o.reference)
+                                        : [...prev, o.reference]
+                                    );
+                                  }}
+                                  className="mt-0.5 rounded border-slate-300 text-[#1677FF] shrink-0"
+                                />
+                                <div className="min-w-0">
+                                  <p className="font-mono text-xs font-extrabold text-[#071B3A] slashed-zero truncate">
+                                    {o.phone}
+                                  </p>
+                                  <p className="text-[11px] font-semibold text-slate-600 truncate">
+                                    {o.bundleTitle || o.volumeLabel} &bull; {formatGHS(o.totalPaid)}
+                                  </p>
+                                  <p className="font-mono text-[10px] text-slate-400 slashed-zero truncate">
+                                    {o.reference}
+                                  </p>
+                                </div>
+                              </label>
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold whitespace-nowrap shrink-0 ${
+                                  o.status === 'ON HOLD'
+                                    ? 'bg-amber-100 text-amber-800'
+                                    : 'bg-rose-100 text-rose-700'
+                                }`}
+                              >
+                                {o.status}
+                              </span>
+                            </div>
+
+                            <div className="flex items-center justify-between gap-1.5 pt-1.5 border-t border-slate-100">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                                    void navigator.clipboard.writeText(o.phone);
+                                    showToast('ok', `Copied ${o.phone}`);
+                                  }
+                                }}
+                                className="px-2.5 py-1 rounded-full bg-[#F3F6FA] hover:bg-slate-200/80 text-[11px] font-bold text-[#071B3A] whitespace-nowrap"
+                              >
+                                Copy Number
+                              </button>
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => void runOrderAction(o, 'retry')}
+                                className="px-3 py-1 rounded-full bg-[#1677FF] hover:bg-[#145DA0] text-white text-[11px] font-bold whitespace-nowrap disabled:opacity-50"
+                              >
+                                {orderActionBusyRef === o.reference ? 'Retrying...' : 'Quick Retry'}
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
                 {/* Orders Header & Filters */}
                 <div className="rounded-[24px] bg-white border border-slate-200/80 shadow-xs p-4 sm:p-5 space-y-3.5">
                   <div className="flex flex-wrap items-center justify-between gap-3">
