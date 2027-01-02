@@ -238,8 +238,8 @@ export function OrderDropUpSheet({
             setVerifyResult(check);
           }
         }
-        if (check && check.eligible === false) {
-          setError(check.message || 'This number is not eligible for data bundle delivery.');
+        if (check && check.eligible === false && !check.network) {
+          setError(check.message || 'Enter a valid Ghana mobile number.');
           setSubmitting(false);
           return;
         }

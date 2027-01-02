@@ -241,6 +241,20 @@ export function TrackOrderModal({ open, onClose, initialReference = '' }: TrackO
                       </div>
                     </div>
 
+                    {order.status === 'ON HOLD' && (
+                      <div className="rounded-xl bg-amber-50 border border-amber-200/90 p-3 space-y-1">
+                        <p className="text-xs font-extrabold text-amber-950">
+                          Number Verification in Progress (On Hold)
+                        </p>
+                        <p className="text-[11px] font-medium text-amber-900 leading-relaxed">
+                          Your order has been received and is safely queued. This recipient number is
+                          currently undergoing first-time network verification with the carrier,
+                          which can take up to 2 weeks at most. Once verification is complete, your
+                          data bundle will be delivered automatically—no further action is needed.
+                        </p>
+                      </div>
+                    )}
+
                     <div className="pt-2 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
                       <button
                         type="button"
@@ -250,12 +264,6 @@ export function TrackOrderModal({ open, onClose, initialReference = '' }: TrackO
                         <Download className="w-3.5 h-3.5 text-[#00D9FF]" />
                         Download Receipt
                       </button>
-
-                      {order.status === 'ON HOLD' && (
-                        <span className="text-[11px] font-semibold text-amber-800">
-                          On Hold &bull; Our team is retrying delivery or processing your MoMo refund.
-                        </span>
-                      )}
                     </div>
                   </div>
                 );

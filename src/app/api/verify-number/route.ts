@@ -48,20 +48,49 @@ export async function POST(request: Request) {
       try {
         const live = await bsVerifyNumber(normalized, networkName);
         if (live.ok && live.data) {
-          const payload = live.data?.data ?? live.data;
-          if (payload?.eligible === false || payload?.valid === false) {
+          const payload = (live.data?.data ?? live.data) as Record<string, unknown>;
+          const verStatus = String(payload?.verification_status || '').toLowerCase();
+          const accountName = typeof payload?.account_name === 'string' ? payload.account_name.trim() : '';
+          const rawMsg = typeof payload?.message === 'string' ? payload.message.trim() : '';
+
+          if (verStatus === 'pending' || verStatus === 'checking' || verStatus === 'queued') {
             return NextResponse.json({
               eligible: false,
+              status: 'checking',
               normalized,
               network: networkName,
-              headline: String(payload.headline || `Ineligible (${networkName})`),
-              message: String(
-                payload.message ||
-                  `${normalized} cannot receive ${networkName} bundle right now.`
-              ),
+              accountName: accountName || undefined,
+              headline: `Verification in Progress (${networkName})`,
+              message:
+                rawMsg ||
+                `${normalized} is currently being verified with ${networkName}. Please check again shortly before ordering.`,
+              tip: 'New numbers are checked automatically with the carrier. Tap Check Again in a few minutes.',
+              verifiedBy: 'bundle-server',
+            });
+          }
+
+          if (
+            payload?.eligible === false ||
+            payload?.valid === false ||
+            payload?.servable === false ||
+            payload?.verified === false ||
+            verStatus === 'ineligible' ||
+            verStatus === 'failed' ||
+            verStatus === 'rejected'
+          ) {
+            return NextResponse.json({
+              eligible: false,
+              status: 'ineligible',
+              normalized,
+              network: networkName,
+              accountName: accountName || undefined,
+              headline: String(payload?.headline || `Not Eligible Yet (${networkName})`),
+              message:
+                rawMsg ||
+                `${normalized} is not currently verified for instant ${networkName} delivery.`,
               tip: String(
-                payload.tip ||
-                  'Try another active number or verify SIM registration.'
+                payload?.tip ||
+                  'Try another active number or check again after carrier verification completes.'
               ),
               verifiedBy: 'bundle-server',
             });
@@ -69,17 +98,20 @@ export async function POST(request: Request) {
 
           return NextResponse.json({
             eligible: true,
+            status: 'verified',
             normalized,
             network: networkName,
-            headline: String(payload?.headline || `Ready to deliver (${networkName})`),
-            message: String(
-              payload?.message ||
-                `${normalized} is verified on ${networkName} and ready for automated delivery.`
-            ),
+            accountName: accountName || undefined,
+            headline: accountName
+              ? `Verified • ${accountName}`
+              : String(payload?.headline || `Ready to deliver (${networkName})`),
+            message:
+              rawMsg ||
+              `${normalized} is verified on ${networkName} and ready for instant delivery.`,
             tip: String(
               payload?.tip ||
                 (detected === 'YELLO'
-                  ? 'First-time MTN line? Starting with 1GB ensures instant activation.'
+                  ? 'Number verified and ready for instant MTN delivery.'
                   : `${networkName} bundles deliver automatically 24/7.`)
             ),
             verifiedBy: 'bundle-server',
@@ -92,6 +124,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       eligible: true,
+      status: 'verified',
       normalized,
       network: networkName,
       headline: `Ready to deliver (${networkName})`,

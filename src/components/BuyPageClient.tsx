@@ -14,6 +14,9 @@ import {
   ArrowRight,
   CheckCircle2,
   Lock,
+  ShieldCheck,
+  Loader2,
+  X,
 } from 'lucide-react';
 import {
   BUNDLES,
@@ -173,13 +176,60 @@ export function BuyPageClient({
   const [walletBalance, setWalletBalance] = useState(() => getWalletBalance());
   const [trackOpen, setTrackOpen] = useState(false);
   const [trackRef, setTrackRef] = useState('');
+  const [verifyOpen, setVerifyOpen] = useState(false);
+  const [verifyPhone, setVerifyPhone] = useState('');
+  const [verifyLoading, setVerifyLoading] = useState(false);
+  const [verifyResult, setVerifyResult] = useState<{
+    eligible: boolean;
+    status?: 'verified' | 'checking' | 'ineligible';
+    normalized?: string;
+    network?: string | null;
+    accountName?: string;
+    headline: string;
+    message: string;
+    tip?: string;
+  } | null>(null);
   const [paymentSuccessOrder, setPaymentSuccessOrder] = useState<{
     reference: string;
     bundleTitle: string;
     phone: string;
     amount: string;
   } | null>(null);
-  useLockBodyScroll(Boolean(paymentSuccessOrder));
+  useLockBodyScroll(Boolean(paymentSuccessOrder) || verifyOpen);
+
+  async function handleRunNumberCheck(e?: React.FormEvent) {
+    if (e) e.preventDefault();
+    const cleaned = verifyPhone.trim();
+    if (!cleaned || verifyLoading) return;
+    setVerifyLoading(true);
+    try {
+      const res = await fetch('/api/verify-number', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone: cleaned }),
+      });
+      const data = await res.json().catch(() => null);
+      if (data && typeof data.headline === 'string') {
+        setVerifyResult(data);
+      } else {
+        setVerifyResult({
+          eligible: false,
+          status: 'ineligible',
+          headline: 'Could not check number',
+          message: data?.error || 'Please enter a valid 10-digit Ghana mobile number and try again.',
+        });
+      }
+    } catch {
+      setVerifyResult({
+        eligible: false,
+        status: 'ineligible',
+        headline: 'Network error',
+        message: 'Could not reach verification server. Please try again.',
+      });
+    } finally {
+      setVerifyLoading(false);
+    }
+  }
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -527,6 +577,35 @@ export function BuyPageClient({
           networkKey={activeTab === 'DIGITAL' ? 'DIGITAL' : selectedNetwork}
         />
 
+        {/* Quick New Number Eligibility Check Bar */}
+        {activeTab === 'DATA' && (
+          <div className="rounded-2xl bg-white/95 border border-slate-200/80 shadow-2xs px-4 py-2.5 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-xl bg-[#1677FF]/10 text-[#1677FF] flex items-center justify-center shrink-0">
+                <ShieldCheck className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-extrabold text-[#071B3A] truncate">
+                  New or first-time number?
+                </p>
+                <p className="text-[11px] font-medium text-slate-500 truncate">
+                  Check if your number is verified for instant delivery
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setVerifyResult(null);
+                setVerifyOpen(true);
+              }}
+              className="px-3.5 py-1.5 rounded-full bg-[#071B3A] hover:bg-[#145DA0] text-white text-xs font-bold whitespace-nowrap shrink-0 transition-colors"
+            >
+              Verify Number
+            </button>
+          </div>
+        )}
+
         {activeTab === 'DIGITAL' && (
           <div className="flex flex-wrap justify-center gap-2 animate-tab-enter">
             {DIGITAL_CATEGORIES.map((cat) => (
@@ -724,6 +803,114 @@ export function BuyPageClient({
         onClose={() => setTrackOpen(false)}
         initialReference={trackRef}
       />
+
+      {verifyOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="verify-number-title"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#071B3A]/55 backdrop-blur-xs"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setVerifyOpen(false);
+          }}
+        >
+          <div className="w-full max-w-md rounded-[26px] bg-white border border-slate-200/90 shadow-2xl overflow-hidden animate-[successPop_0.25s_cubic-bezier(0.22,1,0.36,1)_both]">
+            <div className="px-5 py-4 bg-[#071B3A] text-white flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-[#1677FF] flex items-center justify-center shrink-0">
+                  <ShieldCheck className="w-5 h-5 text-white" />
+                </div>
+                <div className="min-w-0">
+                  <h2 id="verify-number-title" className="text-sm font-extrabold truncate">
+                    Check Number Eligibility
+                  </h2>
+                  <p className="text-[11px] text-[#00D9FF] font-semibold truncate">
+                    Live carrier &amp; SIM verification
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setVerifyOpen(false)}
+                aria-label="Close verification dialog"
+                className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center shrink-0 transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4">
+              <form onSubmit={(e) => void handleRunNumberCheck(e)} className="flex items-center gap-2">
+                <input
+                  type="tel"
+                  inputMode="numeric"
+                  value={verifyPhone}
+                  onChange={(e) => setVerifyPhone(e.target.value)}
+                  placeholder="Enter number (e.g. 0241234567)"
+                  className="flex-1 min-w-0 h-11 px-3.5 rounded-xl bg-[#F3F6FA] border border-slate-200 text-base sm:text-sm font-mono text-[#071B3A] placeholder:text-slate-400 slashed-zero"
+                  required
+                />
+                <button
+                  type="submit"
+                  disabled={verifyLoading || !verifyPhone.trim()}
+                  className="h-11 px-4 rounded-xl bg-[#1677FF] hover:bg-[#145DA0] disabled:opacity-55 text-white text-xs font-bold whitespace-nowrap inline-flex items-center gap-1.5 shrink-0 transition-colors"
+                >
+                  {verifyLoading ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      Checking...
+                    </>
+                  ) : (
+                    'Check'
+                  )}
+                </button>
+              </form>
+
+              {verifyResult && (
+                <div
+                  className={`rounded-2xl border p-4 space-y-1.5 ${
+                    verifyResult.eligible
+                      ? 'bg-[#16A34A]/8 border-[#16A34A]/30 text-[#071B3A]'
+                      : verifyResult.status === 'checking'
+                        ? 'bg-amber-50 border-amber-200 text-amber-950'
+                        : 'bg-rose-50 border-rose-200 text-rose-950'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs font-extrabold">{verifyResult.headline}</p>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase whitespace-nowrap ${
+                        verifyResult.eligible
+                          ? 'bg-[#16A34A]/15 text-[#16A34A]'
+                          : verifyResult.status === 'checking'
+                            ? 'bg-amber-200/80 text-amber-900'
+                            : 'bg-rose-200/80 text-rose-800'
+                      }`}
+                    >
+                      {verifyResult.eligible
+                        ? 'Eligible'
+                        : verifyResult.status === 'checking'
+                          ? 'Checking'
+                          : 'Not Verified'}
+                    </span>
+                  </div>
+                  <p className="text-xs font-medium opacity-90 leading-relaxed">
+                    {verifyResult.message}
+                  </p>
+                  {verifyResult.tip && (
+                    <p className="text-[11px] font-normal opacity-75 pt-1">{verifyResult.tip}</p>
+                  )}
+                </div>
+              )}
+
+              <p className="text-[11px] font-medium text-slate-500 leading-relaxed">
+                Checking a new number triggers carrier verification right away so your future orders
+                deliver faster.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
 
       {paymentSuccessOrder && (
         <div
