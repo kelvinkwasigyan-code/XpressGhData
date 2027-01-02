@@ -30,12 +30,29 @@ export async function syncProcessingOrdersWithBundleServer<
       try {
         const pollRef =
           order.batchId && /-R\d+$/i.test(order.batchId) ? order.batchId : order.reference;
-        const res = await bsPollOrderStatus(pollRef);
-        if (!res.ok || !res.data) return;
-
-        const remoteStatus = String(
+        let res = await bsPollOrderStatus(pollRef);
+        let remoteStatus = String(
           res.data?.data?.status || res.data?.status || ''
         ).toUpperCase();
+
+        // If retry ref wasn't delivered, also check base order.reference in case original dispatch succeeded
+        if (
+          pollRef !== order.reference &&
+          remoteStatus !== 'DELIVERED' &&
+          remoteStatus !== 'COMPLETED' &&
+          remoteStatus !== 'SUCCESS'
+        ) {
+          const baseRes = await bsPollOrderStatus(order.reference);
+          const baseStatus = String(
+            baseRes.data?.data?.status || baseRes.data?.status || ''
+          ).toUpperCase();
+          if (baseStatus === 'DELIVERED' || baseStatus === 'COMPLETED' || baseStatus === 'SUCCESS') {
+            res = baseRes;
+            remoteStatus = baseStatus;
+          }
+        }
+
+        if (!res.ok || !res.data) return;
 
         let nextStatus: DataOrder['status'] | null = null;
         if (remoteStatus === 'DELIVERED' || remoteStatus === 'COMPLETED' || remoteStatus === 'SUCCESS') {

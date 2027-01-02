@@ -21,7 +21,7 @@ export async function POST(request: Request) {
       .select('id, reference, status, batch_id')
       .in('status', ['PROCESSING', 'ON HOLD', 'REFUNDED'])
       .order('created_at', { ascending: false })
-      .limit(20);
+      .limit(40);
 
     if (!data || data.length === 0) {
       return NextResponse.json({ synced: 0, updated: [] });
@@ -34,7 +34,7 @@ export async function POST(request: Request) {
       batchId: r.batch_id ? String(r.batch_id) : undefined,
     }));
 
-    await syncProcessingOrdersWithBundleServer(items, 20);
+    await syncProcessingOrdersWithBundleServer(items, 40);
 
     const updated = items.filter((i) => before.get(i.reference) !== i.status);
     return NextResponse.json({ synced: items.length, updated });
