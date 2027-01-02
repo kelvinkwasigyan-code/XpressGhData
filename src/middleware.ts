@@ -13,6 +13,19 @@ const RESERVED_SUBDOMAINS = new Set([
 
 export function middleware(request: NextRequest) {
   const hostHeader = (request.headers.get('host') || '').toLowerCase().split(':')[0];
+
+  // Force HTTPS on xpressdatagh.com and all subdomains so browsers never show insecure HTTP warnings
+  const fwdProto = (request.headers.get('x-forwarded-proto') || '').toLowerCase();
+  const cfVisitor = request.headers.get('cf-visitor') || '';
+  const isHttp = fwdProto === 'http' || cfVisitor.includes('"scheme":"http"');
+  if (isHttp && (hostHeader === ROOT_DOMAIN || hostHeader.endsWith(`.${ROOT_DOMAIN}`))) {
+    const httpsUrl = request.nextUrl.clone();
+    httpsUrl.protocol = 'https:';
+    httpsUrl.host = hostHeader;
+    httpsUrl.port = '';
+    return NextResponse.redirect(httpsUrl, 301);
+  }
+
   if (!hostHeader.endsWith(`.${ROOT_DOMAIN}`)) {
     return NextResponse.next();
   }
