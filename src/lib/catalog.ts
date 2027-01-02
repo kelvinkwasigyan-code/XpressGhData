@@ -41,6 +41,7 @@ export const DEFAULT_SERVICE_KILLSWITCHES: ServiceKillswitches = {
 const globalForCatalog = globalThis as unknown as {
   __expressDataCatalogOverrides?: Record<string, CatalogOverride>;
   __expressDataKillswitches?: ServiceKillswitches;
+  __expressDataCatalogCache?: { expiresAt: number; overrides: Record<string, CatalogOverride>; killswitches: ServiceKillswitches };
 };
 
 export function setMemoryCatalogOverrides(overrides: Record<string, CatalogOverride>) {
@@ -48,6 +49,7 @@ export function setMemoryCatalogOverrides(overrides: Record<string, CatalogOverr
     ...(globalForCatalog.__expressDataCatalogOverrides || {}),
     ...overrides,
   };
+  globalForCatalog.__expressDataCatalogCache = undefined;
 }
 
 export function setMemoryServiceKillswitches(ks: Partial<ServiceKillswitches>) {
@@ -55,6 +57,7 @@ export function setMemoryServiceKillswitches(ks: Partial<ServiceKillswitches>) {
     ...(globalForCatalog.__expressDataKillswitches || DEFAULT_SERVICE_KILLSWITCHES),
     ...ks,
   };
+  globalForCatalog.__expressDataCatalogCache = undefined;
 }
 
 function isBundleLockedByKillswitch(base: DataBundle, ks: ServiceKillswitches): boolean {
@@ -88,80 +91,100 @@ export async function getMergedCatalogBundles(options?: {
     networks: {},
   }));
 
-  try {
-    if (isSupabaseAdminConfigured()) {
-      const admin = createAdminClient();
-      const [productsRes, settingsRes] = await Promise.all([
-        admin.from('products').select('id, retail_price, agent_price, promo_price, is_active'),
-        admin
-          .from('platform_settings')
-          .select('key, value')
-          .in('key', ['catalog_pricing', 'service_killswitches']),
-      ]);
+  const cachedDb = globalForCatalog.__expressDataCatalogCache;
+  if (cachedDb && cachedDb.expiresAt > Date.now()) {
+    Object.assign(overrideMap, cachedDb.overrides);
+    killswitches = { ...killswitches, ...cachedDb.killswitches };
+  } else {
+    try {
+      if (isSupabaseAdminConfigured()) {
+        const admin = createAdminClient();
+        const dbResult = await Promise.race([
+          Promise.all([
+            admin.from('products').select('id, retail_price, agent_price, promo_price, is_active'),
+            admin
+              .from('platform_settings')
+              .select('key, value')
+              .in('key', ['catalog_pricing', 'service_killswitches']),
+          ]),
+          new Promise<null>((resolve) => setTimeout(() => resolve(null), 4500)),
+        ]);
 
-      if (Array.isArray(productsRes.data)) {
-        for (const row of productsRes.data) {
-          const id = String(row.id || '');
-          if (!id) continue;
-          overrideMap[id] = {
-            retailPrice: Number(row.retail_price ?? 0),
-            agentPrice: Number(row.agent_price ?? 0),
-            promoPrice:
-              row.promo_price !== null && row.promo_price !== undefined
-                ? Number(row.promo_price)
-                : null,
-            isActive: row.is_active !== false,
-          };
-        }
-      }
+        if (dbResult) {
+          const [productsRes, settingsRes] = dbResult;
+          if (Array.isArray(productsRes.data)) {
+            for (const row of productsRes.data) {
+              const id = String(row.id || '');
+              if (!id) continue;
+              overrideMap[id] = {
+                retailPrice: Number(row.retail_price ?? 0),
+                agentPrice: Number(row.agent_price ?? 0),
+                promoPrice:
+                  row.promo_price !== null && row.promo_price !== undefined
+                    ? Number(row.promo_price)
+                    : null,
+                isActive: row.is_active !== false,
+              };
+            }
+          }
 
-      if (Array.isArray(settingsRes.data)) {
-        for (const sRow of settingsRes.data) {
-          if (sRow.key === 'catalog_pricing') {
-            const settingsMap = (sRow.value as { overrides?: Record<string, CatalogOverride> } | null)
-              ?.overrides;
-            if (settingsMap && typeof settingsMap === 'object') {
-              for (const [id, val] of Object.entries(settingsMap)) {
-                if (!val || typeof val !== 'object') continue;
-                overrideMap[id] = {
-                  retailPrice: Number(val.retailPrice ?? overrideMap[id]?.retailPrice ?? 0),
-                  agentPrice: Number(val.agentPrice ?? overrideMap[id]?.agentPrice ?? 0),
-                  promoPrice: val.promoPrice !== undefined ? val.promoPrice : null,
-                  isActive: val.isActive !== false,
+          if (Array.isArray(settingsRes.data)) {
+            for (const sRow of settingsRes.data) {
+              if (sRow.key === 'catalog_pricing') {
+                const settingsMap = (sRow.value as { overrides?: Record<string, CatalogOverride> } | null)
+                  ?.overrides;
+                if (settingsMap && typeof settingsMap === 'object') {
+                  for (const [id, val] of Object.entries(settingsMap)) {
+                    if (!val || typeof val !== 'object') continue;
+                    overrideMap[id] = {
+                      retailPrice: Number(val.retailPrice ?? overrideMap[id]?.retailPrice ?? 0),
+                      agentPrice: Number(val.agentPrice ?? overrideMap[id]?.agentPrice ?? 0),
+                      promoPrice: val.promoPrice !== undefined ? val.promoPrice : null,
+                      isActive: val.isActive !== false,
+                    };
+                  }
+                }
+              } else if (sRow.key === 'service_killswitches' && sRow.value && typeof sRow.value === 'object') {
+                killswitches = {
+                  ...killswitches,
+                  ...(sRow.value as Partial<ServiceKillswitches>),
                 };
               }
             }
-          } else if (sRow.key === 'service_killswitches' && sRow.value && typeof sRow.value === 'object') {
-            killswitches = {
-              ...killswitches,
-              ...(sRow.value as Partial<ServiceKillswitches>),
+          }
+
+          globalForCatalog.__expressDataCatalogCache = {
+            expiresAt: Date.now() + 20_000,
+            overrides: { ...overrideMap },
+            killswitches: { ...killswitches },
+          };
+        }
+      } else if (isSupabaseConfigured()) {
+        const sb = await createClient();
+        const sbRes = await Promise.race([
+          sb.from('products').select('id, retail_price, agent_price, promo_price, is_active'),
+          new Promise<null>((resolve) => setTimeout(() => resolve(null), 4500)),
+        ]);
+        const data = sbRes?.data;
+        if (Array.isArray(data)) {
+          for (const row of data) {
+            const id = String(row.id || '');
+            if (!id) continue;
+            overrideMap[id] = {
+              retailPrice: Number(row.retail_price ?? 0),
+              agentPrice: Number(row.agent_price ?? 0),
+              promoPrice:
+                row.promo_price !== null && row.promo_price !== undefined
+                  ? Number(row.promo_price)
+                  : null,
+              isActive: row.is_active !== false,
             };
           }
         }
       }
-    } else if (isSupabaseConfigured()) {
-      const sb = await createClient();
-      const { data } = await sb
-        .from('products')
-        .select('id, retail_price, agent_price, promo_price, is_active');
-      if (Array.isArray(data)) {
-        for (const row of data) {
-          const id = String(row.id || '');
-          if (!id) continue;
-          overrideMap[id] = {
-            retailPrice: Number(row.retail_price ?? 0),
-            agentPrice: Number(row.agent_price ?? 0),
-            promoPrice:
-              row.promo_price !== null && row.promo_price !== undefined
-                ? Number(row.promo_price)
-                : null,
-            isActive: row.is_active !== false,
-          };
-        }
-      }
+    } catch (err) {
+      console.error('getMergedCatalogBundles fallback warning:', err);
     }
-  } catch (err) {
-    console.error('getMergedCatalogBundles fallback warning:', err);
   }
 
   const networkStatus = await networkStatusPromise;
