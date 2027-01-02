@@ -28,7 +28,7 @@ const STATUS_STYLES: Record<
   fast: {
     dot: 'bg-[#22C55E] shadow-[0_0_8px_rgba(34,197,94,0.85)]',
     badge: 'bg-[#22C55E]/15 text-[#86EFAC] border-[#22C55E]/30',
-    label: 'Fast',
+    label: 'Instant',
   },
   moderate: {
     dot: 'bg-[#F59E0B] shadow-[0_0_8px_rgba(245,158,11,0.85)]',

@@ -1,7 +1,9 @@
 import { NextResponse } from 'next/server';
-import { bsFetchBundles, isBundleServerConfigured } from '@/lib/bundle-server';
+import { bsFetchNetworkStatus, isBundleServerConfigured } from '@/lib/bundle-server';
 import { getRecentOrders } from '@/lib/store';
 import { createAdminClient, isSupabaseAdminConfigured } from '@/lib/supabase/server';
+
+export const dynamic = 'force-dynamic';
 
 type NetworkParam = 'YELLO' | 'TELECEL' | 'AIRTELTIGO' | 'DIGITAL';
 
@@ -12,17 +14,17 @@ const PORTAL_META: Record<
   YELLO: {
     portalName: 'MTN Direct Portal',
     defaultFastDetail: 'MTN non-expiry & 90-day fulfillment queue is clear.',
-    defaultEta: '1–4 mins',
+    defaultEta: 'Instant – 3 mins',
   },
   TELECEL: {
     portalName: 'Telecel Direct Gateway',
     defaultFastDetail: 'Telecel automated bundle dispatch is running smoothly.',
-    defaultEta: '1–3 mins',
+    defaultEta: 'Instant – 3 mins',
   },
   AIRTELTIGO: {
     portalName: 'AirtelTigo iShare Portal',
     defaultFastDetail: 'AirtelTigo instant delivery channel is operating normally.',
-    defaultEta: '1–3 mins',
+    defaultEta: 'Instant – 2 mins',
   },
   DIGITAL: {
     portalName: 'Digital & Services Gateway',
@@ -56,13 +58,19 @@ export async function GET(request: Request) {
 
   let apiOnline = false;
   let latencyMs: number | null = null;
+  let providerPaused = false;
+  let providerMessage = '';
 
   if (liveConfigured) {
     const started = Date.now();
     try {
-      const res = await bsFetchBundles();
+      const ns = await bsFetchNetworkStatus();
       latencyMs = Date.now() - started;
-      apiOnline = Boolean(res);
+      apiOnline = true;
+      providerMessage = ns.maintenanceMessage || '';
+      providerPaused =
+        ns.allPaused ||
+        (network !== 'DIGITAL' && ns.disabledNetworks.includes(network));
     } catch {
       latencyMs = Date.now() - started;
       apiOnline = false;
@@ -71,8 +79,8 @@ export async function GET(request: Request) {
 
   let processingCount = 0;
   let deliveredCount = 0;
-  let holdCount = 0;
   let lastDeliveryAt: string | null = null;
+  const recentCutoffMs = Date.now() - 30 * 60 * 1000;
 
   if (isSupabaseAdminConfigured()) {
     try {
@@ -91,13 +99,15 @@ export async function GET(request: Request) {
       if (data) {
         for (const row of data) {
           const st = String(row.status || '').toUpperCase();
-          if (st === 'PROCESSING') processingCount += 1;
+          const ts = row.created_at ? new Date(String(row.created_at)).getTime() : 0;
+          // Only count active PROCESSING orders from the last 30 mins (ignore historical ON HOLD verification queues)
+          if (st === 'PROCESSING' && ts >= recentCutoffMs) processingCount += 1;
           else if (st === 'DELIVERED') {
             deliveredCount += 1;
             if (!lastDeliveryAt && row.created_at) {
               lastDeliveryAt = String(row.created_at);
             }
-          } else if (st === 'ON HOLD') holdCount += 1;
+          }
         }
       }
     } catch (err) {
@@ -108,25 +118,31 @@ export async function GET(request: Request) {
       network === 'DIGITAL' ? true : o.network === network
     );
     for (const order of localOrders) {
-      if (order.status === 'PROCESSING') processingCount += 1;
+      const ts = order.createdAt ? new Date(order.createdAt).getTime() : 0;
+      if (order.status === 'PROCESSING' && ts >= recentCutoffMs) processingCount += 1;
       else if (order.status === 'DELIVERED') {
         deliveredCount += 1;
         if (!lastDeliveryAt) lastDeliveryAt = order.createdAt;
-      } else if (order.status === 'ON HOLD') holdCount += 1;
+      }
     }
   }
 
   let status: 'fast' | 'moderate' | 'delayed' = 'fast';
-  let headline = 'Deliveries are blazing fast! Your order should arrive within minutes.';
+  let headline = 'Instant automated delivery is active on this network.';
   let detail = meta.defaultFastDetail;
   let avgDeliveryText = meta.defaultEta;
 
-  if (liveConfigured && !apiOnline) {
+  if (providerPaused) {
+    status = 'delayed';
+    headline = providerMessage || 'Temporarily paused for quick restocking.';
+    detail = `${meta.portalName} is temporarily paused by the provider.`;
+    avgDeliveryText = 'Paused';
+  } else if (liveConfigured && !apiOnline) {
     status = 'delayed';
     headline = 'Fulfillment gateway is reconnecting — orders are safely queued.';
     detail = `${meta.portalName} is experiencing a temporary upstream delay.`;
     avgDeliveryText = '10–25 mins';
-  } else if (holdCount >= 3 || processingCount >= 12 || (latencyMs !== null && latencyMs > 2800)) {
+  } else if (processingCount >= 12) {
     status = 'moderate';
     headline = 'High traffic on the portal — deliveries may take a few extra minutes.';
     detail = `${processingCount} active order${processingCount === 1 ? '' : 's'} currently in queue on ${meta.portalName}.`;
